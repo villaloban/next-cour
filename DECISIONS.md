@@ -40,6 +40,9 @@ Each choice lists what else was possible, why this one won, and what it costs.
 - **Chosen:** genre weights based on your own scores. It works for the first user, is free
   to run, and can explain every result.
 - **Cost:** it can't judge art style, pacing or writing.
+- **Series count once.** A list can hold nine Gintama entries. Counting each would drown
+  out everything else, and counting only the best season would hide a bad one. So we
+  average the scored seasons. Seasons are matched by title, which can miss odd names.
 
 ## 6. Memory instead of Redis
 - **Redis:** lets several servers share the catalog and rate limits.
