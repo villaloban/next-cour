@@ -34,6 +34,10 @@ export type Library = {
   agreed: boolean;
   saved: Show[];
   hidden: HiddenShow[];
+  // Shows we suggested lately, newest first, so new picks can be different.
+  recentIds: number[];
+  // Off unless an adult turns it on in Settings.
+  mature: boolean;
 };
 
 export type TasteSource =

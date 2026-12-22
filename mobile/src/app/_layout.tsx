@@ -61,7 +61,7 @@ function Screens() {
         </Stack.Protected>
         <Stack.Protected guard={library.agreed}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="my-list" options={{ presentation: 'modal', title: 'Use my list' }} />
+          <Stack.Screen name="my-list" options={{ presentation: 'modal' }} />
           <Stack.Screen name="results" />
           <Stack.Screen name="show/[id]" options={{ headerTintColor: INK }} />
         </Stack.Protected>

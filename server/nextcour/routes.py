@@ -5,14 +5,18 @@ from flask import jsonify, render_template, request
 
 from nextcour.validation import (
     MAX_HIDDEN,
+    MAX_RECENT,
     read_body,
     read_favorites,
     read_id_list,
+    read_mature,
+    read_mature_text,
+    read_page_start,
     read_search,
     read_username,
 )
 
-SEARCH_RESULTS = 40
+SHOWS_PER_PAGE = 60
 
 
 def everyone():
@@ -29,10 +33,13 @@ def add_routes(app, limiter, config, catalog, service):
     @app.get("/api/v1/shows")
     def shows():
         text = read_search(request.args.get("q", ""))
+        start = read_page_start(request.args.get("start", "0"))
+        mature = read_mature_text(request.args.get("mature", "0"))
+        page = catalog.search(text, start, SHOWS_PER_PAGE, mature)
         found = []
-        for show in catalog.search(text, SEARCH_RESULTS):
+        for show in page["shows"]:
             found.append(show.to_dict())
-        return jsonify({"shows": found})
+        return jsonify({"shows": found, "hasMore": page["has_more"]})
 
     # POST keeps usernames out of web addresses, and so out of server logs.
     @app.post("/api/v1/recommendations")
@@ -41,12 +48,16 @@ def add_routes(app, limiter, config, catalog, service):
     def recommendations():
         body = read_body(request.get_json(silent=True))
         hidden_ids = read_id_list(body.get("hiddenIds", []), "hiddenIds", MAX_HIDDEN)
+        recent_ids = read_id_list(body.get("recentIds", []), "recentIds", MAX_RECENT)
+        mature = read_mature(body.get("mature", False))
         if "username" in body:
             username = read_username(body["username"])
-            results = service.for_username(username, hidden_ids)
+            results = service.for_username(username, hidden_ids, recent_ids, mature)
         else:
             favorite_ids = read_favorites(body["favoriteIds"])
-            results = service.for_favorites(favorite_ids, hidden_ids)
+            results = service.for_favorites(
+                favorite_ids, hidden_ids, recent_ids, mature
+            )
 
         items = []
         for result in results:

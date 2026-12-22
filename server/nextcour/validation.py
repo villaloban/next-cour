@@ -8,7 +8,9 @@ USERNAME = re.compile(r"[A-Za-z0-9_-]{2,16}")
 MIN_FAVORITES = 3
 MAX_FAVORITES = 20
 MAX_HIDDEN = 500
+MAX_RECENT = 200
 MAX_SEARCH_LENGTH = 60
+PAGE_START = re.compile(r"[0-9]{1,4}")
 
 
 def read_id_list(value, name, maximum):
@@ -46,3 +48,22 @@ def read_body(body):
 
 def read_search(value):
     return value.strip()[0:MAX_SEARCH_LENGTH]
+
+
+def read_page_start(value):
+    if PAGE_START.fullmatch(value) is None:
+        raise invalid_input("start must be a number from 0 to 9999.")
+    return int(value)
+
+
+def read_mature(value):
+    """Must be exactly true or false, so a mistake can't turn it on."""
+    if not isinstance(value, bool):
+        raise invalid_input("mature must be true or false.")
+    return value
+
+
+def read_mature_text(value):
+    if value not in ["0", "1"]:
+        raise invalid_input("mature must be 0 or 1.")
+    return value == "1"

@@ -4,8 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,18 +12,22 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { genreColor } from '@/domain/genreColor';
 import { hiddenIds, isSaved } from '@/domain/library';
 import { commonGenres, visibleResults, withGenre } from '@/domain/results';
+import { Direction } from '@/domain/swipe';
+import { Recommendation } from '@/domain/types';
 import { useLibrary } from '@/state/LibraryProvider';
 import { useRecommendations } from '@/state/RecommendationsProvider';
+import { Button } from '@/ui/Button';
 import { Message } from '@/ui/Message';
 import { PosterTile, TILE_GAP, tileWidth } from '@/ui/PosterTile';
+import { SwipeCard } from '@/ui/SwipeCard';
 import { Text } from '@/ui/Text';
 import { TitleCard } from '@/ui/TitleCard';
-import { INK, space, useTheme } from '@/ui/theme';
+import { space, useTheme } from '@/ui/theme';
 
 const COLUMNS = 3;
+const DECK_PADDING = 14;
 
 function openShow(id: number) {
   router.push({ pathname: '/show/[id]', params: { id: id } });
@@ -34,11 +36,10 @@ function openShow(id: number) {
 export default function Results() {
   const theme = useTheme();
   const screen = useWindowDimensions();
-  const { library, toggleSaved, hide } = useLibrary();
-  const { status, results, errorMessage, retry } = useRecommendations();
+  const { library } = useLibrary();
+  const { status, results, errorMessage, swiped, again, keep, reject, undo } = useRecommendations();
   const [showGrid, setShowGrid] = useState(false);
   const [genre, setGenre] = useState('');
-  const [page, setPage] = useState(0);
   const [cardHeight, setCardHeight] = useState(0);
 
   if (status === 'loading') {
@@ -56,12 +57,10 @@ export default function Results() {
   }
   if (status === 'failed') {
     return (
-      <Message title="That didn't work" body={errorMessage} buttonLabel="Try again" onPress={retry} />
+      <Message title="That didn't work" body={errorMessage} buttonLabel="Try again" onPress={again} />
     );
   }
-
-  const visible = visibleResults(results, hiddenIds(library));
-  if (status === 'idle' || visible.length === 0) {
+  if (status === 'idle' || results.length === 0) {
     return (
       <Message
         title="Nothing to show yet"
@@ -72,35 +71,46 @@ export default function Results() {
     );
   }
 
-  // Hiding the last card would otherwise leave us past the end.
-  const current = Math.min(page, visible.length - 1);
-  let headerColor = theme.background;
-  let headerInk = theme.text;
+  const visible = visibleResults(results, hiddenIds(library));
+
+  function wasSwiped(id: number): boolean {
+    for (const swipe of swiped) {
+      if (swipe.show.id === id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const deck: Recommendation[] = [];
+  for (const item of visible) {
+    if (!wasSwiped(item.show.id)) {
+      deck.push(item);
+    }
+  }
+
+  let title = '';
   let toggleLabel = 'Show cards';
-  let position = '';
   if (!showGrid) {
-    position = current + 1 + ' of ' + visible.length;
-    headerColor = genreColor(visible[current].show.genres);
-    headerInk = INK;
     toggleLabel = 'Show all';
+    if (deck.length > 0) {
+      title = deck.length + ' left';
+    }
   }
 
-  function toggleView() {
-    setPage(0);
-    setShowGrid(!showGrid);
-  }
-
+  // Swiping back from the edge is off here, because a swipe means "save".
   const header = (
     <Stack.Screen
       options={{
-        title: position,
-        headerStyle: { backgroundColor: headerColor },
-        headerTintColor: headerInk,
+        title: title,
+        gestureEnabled: false,
+        fullScreenGestureEnabled: false,
         headerRight: () => (
-          <Pressable accessibilityRole="button" onPress={toggleView} style={styles.toggle}>
-            <Text color={headerInk} style={styles.toggleText}>
-              {toggleLabel}
-            </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setShowGrid(!showGrid)}
+            style={styles.headerButton}>
+            <Text style={styles.strong}>{toggleLabel}</Text>
           </Pressable>
         ),
       }}
@@ -112,46 +122,83 @@ export default function Results() {
       setCardHeight(event.nativeEvent.layout.height);
     }
 
-    function updatePage(event: NativeSyntheticEvent<NativeScrollEvent>) {
-      const next = Math.round(event.nativeEvent.contentOffset.x / screen.width);
-      if (next !== page) {
-        setPage(next);
+    function finishSwipe(item: Recommendation, direction: Direction) {
+      if (direction === 'right') {
+        keep(item.show);
+      } else {
+        reject(item.show);
       }
     }
 
-    return (
-      <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: headerColor }}>
-        {header}
-        <View style={{ flex: 1 }} onLayout={measure}>
-          {cardHeight > 0 && (
-            <FlatList
-              data={visible}
-              extraData={library}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onScroll={updatePage}
-              scrollEventThrottle={32}
-              initialNumToRender={2}
-              windowSize={3}
-              keyExtractor={(item) => String(item.show.id)}
-              getItemLayout={(_, index) => ({
-                length: screen.width,
-                offset: screen.width * index,
-                index: index,
-              })}
-              renderItem={(row) => (
-                <TitleCard
-                  item={row.item}
-                  width={screen.width}
-                  height={cardHeight}
-                  saved={isSaved(library, row.item.show.id)}
-                  onOpen={() => openShow(row.item.show.id)}
-                  onSave={() => toggleSaved(row.item.show)}
-                  onHide={() => hide(row.item.show)}
-                />
-              )}
+    function renderCard(item: Recommendation, index: number) {
+      return (
+        <SwipeCard
+          key={item.show.id}
+          onTop={index === 0}
+          onSwiped={(direction) => finishSwipe(item, direction)}>
+          {(throwCard) => (
+            <TitleCard
+              item={item}
+              width={screen.width - DECK_PADDING * 2}
+              height={cardHeight}
+              saved={isSaved(library, item.show.id)}
+              onOpen={() => openShow(item.show.id)}
+              onKeep={() => throwCard('right')}
+              onReject={() => throwCard('left')}
             />
+          )}
+        </SwipeCard>
+      );
+    }
+
+    let lastSwipe = "Swipe right to save, left if it's not for you";
+    if (swiped.length > 0) {
+      const last = swiped[swiped.length - 1];
+      lastSwipe = 'Hid ' + last.show.title;
+      if (last.kept) {
+        lastSwipe = 'Saved ' + last.show.title;
+      }
+    }
+
+    // Draw the next card first, so the top card is on top of it.
+    const cards = [];
+    if (deck.length > 1) {
+      cards.push(renderCard(deck[1], 1));
+    }
+    if (deck.length > 0) {
+      cards.push(renderCard(deck[0], 0));
+    }
+
+    return (
+      <SafeAreaView edges={['bottom']} style={[styles.deckScreen, { backgroundColor: theme.background }]}>
+        {header}
+        <View style={styles.deck} onLayout={measure}>
+          {cardHeight > 0 && cards}
+          {deck.length === 0 && (
+            <View style={styles.done}>
+              <Text kind="display" style={styles.center}>
+                That&apos;s this batch
+              </Text>
+              <Text muted style={styles.center}>
+                The ones you kept are in Saved.
+              </Text>
+              <Button label="Get new picks" onPress={again} />
+              <Button label="See saved" kind="quiet" onPress={() => router.navigate('/saved')} />
+            </View>
+          )}
+        </View>
+        <View style={styles.lastSwipe} accessibilityLiveRegion="polite">
+          <Text kind="small" muted lines={1} style={styles.lastSwipeText}>
+            {lastSwipe}
+          </Text>
+          {swiped.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Undo last swipe"
+              onPress={undo}
+              style={styles.headerButton}>
+              <Text style={styles.strong}>Undo</Text>
+            </Pressable>
           )}
         </View>
       </SafeAreaView>
@@ -172,7 +219,7 @@ export default function Results() {
         accessibilityState={{ selected: name === genre }}
         onPress={() => setGenre(name)}
         style={[styles.filter, { backgroundColor: background }]}>
-        <Text kind="small" color={color} style={styles.toggleText}>
+        <Text kind="small" color={color} style={styles.strong}>
           {name || 'All'}
         </Text>
       </Pressable>
@@ -201,10 +248,13 @@ export default function Results() {
         }
         ListEmptyComponent={<Message title="No matches" body="Choose another genre." />}
         ListFooterComponent={
-          <Text kind="small" muted>
-            Anime information and posters from MyAnimeList. Next Cour is not affiliated with
-            MyAnimeList.
-          </Text>
+          <View style={styles.footer}>
+            <Button label="Get new picks" onPress={again} />
+            <Text kind="small" muted>
+              Anime information and posters from MyAnimeList. Next Cour is not affiliated with
+              MyAnimeList.
+            </Text>
+          </View>
         }
         renderItem={(row) => (
           <PosterTile
@@ -227,9 +277,21 @@ const styles = StyleSheet.create({
     padding: space.large,
   },
   center: { textAlign: 'center' },
-  toggle: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
-  toggleText: { fontWeight: '700' },
+  strong: { fontWeight: '700' },
+  headerButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  deckScreen: { flex: 1, overflow: 'hidden' },
+  deck: { flex: 1, margin: DECK_PADDING, marginTop: 6, marginBottom: 4 },
+  done: { flex: 1, justifyContent: 'center', gap: space.medium, padding: space.large },
+  lastSwipe: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.medium,
+  },
+  lastSwipeText: { flexShrink: 1 },
   grid: { padding: space.medium, paddingBottom: space.huge },
   filters: { gap: 8, paddingVertical: space.medium },
   filter: { minHeight: 44, borderRadius: 22, paddingHorizontal: 18, justifyContent: 'center' },
+  footer: { gap: space.medium, marginTop: space.medium },
 });

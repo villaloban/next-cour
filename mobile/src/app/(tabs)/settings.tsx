@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HiddenShow } from '@/domain/types';
@@ -13,7 +13,7 @@ import { space, useTheme } from '@/ui/theme';
 
 export default function Settings() {
   const theme = useTheme();
-  const { library, unhide, eraseAll } = useLibrary();
+  const { library, unhide, setMature, eraseAll } = useLibrary();
   const { clear } = useRecommendations();
 
   function erase() {
@@ -24,10 +24,32 @@ export default function Settings() {
   function confirmErase() {
     Alert.alert(
       'Erase my data?',
-      'This removes your saved shows, hidden shows and privacy agreement from this phone. It cannot be undone.',
+      'This removes your saved shows, hidden shows, settings and privacy agreement from this phone. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Erase', style: 'destructive', onPress: erase },
+      ],
+    );
+  }
+
+  function changeMature(turnOn: boolean) {
+    if (!turnOn) {
+      clear();
+      setMature(false);
+      return;
+    }
+    Alert.alert(
+      'Are you 18 or older?',
+      'Mature shows can include ecchi, some nudity and sexual humor.',
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: "Yes, I'm 18 or older",
+          onPress: () => {
+            clear();
+            setMature(true);
+          },
+        },
       ],
     );
   }
@@ -45,6 +67,23 @@ export default function Settings() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.background }}>
       <ScrollView contentContainerStyle={styles.page}>
         <Text kind="display">Settings</Text>
+
+        <View style={styles.section}>
+          <View style={styles.hidden}>
+            <Text kind="heading" style={styles.hiddenName}>
+              Mature shows
+            </Text>
+            <Switch
+              accessibilityLabel="Mature shows"
+              value={library.mature}
+              onValueChange={changeMature}
+              trackColor={{ true: '#7A5CF0', false: theme.border }}
+            />
+          </View>
+          <Text muted>
+            For adults. Adds ecchi and shows with some nudity. Explicit adult shows are never included.
+          </Text>
+        </View>
 
         <View style={styles.section}>
           <Text kind="heading">Hidden shows</Text>

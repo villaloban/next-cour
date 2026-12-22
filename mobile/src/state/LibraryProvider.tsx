@@ -15,6 +15,8 @@ type LibraryState = {
   toggleSaved: (show: Show) => void;
   hide: (show: Show) => void;
   unhide: (id: number) => void;
+  addRecent: (ids: number[]) => void;
+  setMature: (mature: boolean) => void;
   eraseAll: () => Promise<void>;
 };
 
@@ -47,8 +49,7 @@ export function LibraryProvider(props: { children: ReactNode }) {
   }
 
   function agree() {
-    const current = latest.current;
-    update({ agreed: true, saved: current.saved, hidden: current.hidden });
+    update({ ...latest.current, agreed: true });
   }
 
   function toggleSaved(show: Show) {
@@ -61,6 +62,14 @@ export function LibraryProvider(props: { children: ReactNode }) {
 
   function unhide(id: number) {
     update(rules.unhide(latest.current, id));
+  }
+
+  function addRecent(ids: number[]) {
+    update(rules.addRecent(latest.current, ids));
+  }
+
+  function setMature(mature: boolean) {
+    update({ ...latest.current, mature: mature });
   }
 
   async function eraseAll() {
@@ -84,6 +93,8 @@ export function LibraryProvider(props: { children: ReactNode }) {
     toggleSaved: toggleSaved,
     hide: hide,
     unhide: unhide,
+    addRecent: addRecent,
+    setMature: setMature,
     eraseAll: eraseAll,
   };
 

@@ -16,8 +16,8 @@ type Props = {
   height: number;
   saved: boolean;
   onOpen: () => void;
-  onSave: () => void;
-  onHide: () => void;
+  onKeep: () => void;
+  onReject: () => void;
 };
 
 const POSTER_RATIO = 1.42;
@@ -76,8 +76,8 @@ export function TitleCard(props: Props) {
       </View>
 
       <View style={styles.buttons}>
-        <Button label={saveLabel} kind="onColor" wide onPress={props.onSave} />
-        <Button label="Not for me" kind="quietOnColor" wide onPress={props.onHide} />
+        <Button label="Not for me" kind="quietOnColor" wide onPress={props.onReject} />
+        <Button label={saveLabel} kind="onColor" wide onPress={props.onKeep} />
       </View>
     </View>
   );
@@ -92,7 +92,7 @@ export function joinWords(words: string[]): string {
 }
 
 const styles = StyleSheet.create({
-  card: { padding: space.large, paddingTop: space.small, gap: space.medium },
+  card: { padding: 20, borderRadius: 28, gap: space.medium },
   main: { flex: 1, gap: space.medium },
   posterSpace: { flex: 1, minHeight: 0, justifyContent: 'center', paddingVertical: 12 },
   poster: {

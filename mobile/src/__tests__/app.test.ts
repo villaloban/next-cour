@@ -4,9 +4,11 @@ import { ApiError } from '@/data/apiClient';
 import { loadLibrary, storeLibrary } from '@/data/libraryRepository';
 import { parseRecommendations, parseShow } from '@/data/parse';
 import { getRecommendations } from '@/data/showRepository';
-import { EMPTY_LIBRARY, hide, hiddenIds, isSaved, toggleSaved, unhide } from '@/domain/library';
+import { addRecent, EMPTY_LIBRARY, hide, hiddenIds, isSaved, toggleSaved, unhide } from '@/domain/library';
 import { genreColor } from '@/domain/genreColor';
 import { commonGenres, visibleResults, withGenre } from '@/domain/results';
+import { decideSwipe } from '@/domain/swipe';
+import { joinPages } from '@/state/useShowSearch';
 import { isValidUsername } from '@/domain/username';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -70,15 +72,20 @@ test('usernames go in the body and server messages reach the person', async () =
     json: async () => ({ error: { code: 'list_not_available', message: 'Private list' } }),
   });
   globalThis.fetch = fake as unknown as typeof fetch;
-  const request = getRecommendations({ kind: 'username', username: 'someone' }, [3]);
+  const request = getRecommendations({ kind: 'username', username: 'someone' }, [3], [4], true);
   await expect(request).rejects.toThrow('Private list');
   expect(fake.mock.calls[0][0]).not.toContain('someone');
-  expect(JSON.parse(fake.mock.calls[0][1].body)).toEqual({ username: 'someone', hiddenIds: [3] });
+  expect(JSON.parse(fake.mock.calls[0][1].body)).toEqual({
+    username: 'someone',
+    hiddenIds: [3],
+    recentIds: [4],
+    mature: true,
+  });
 });
 
 test('being offline gives a clear message', async () => {
   globalThis.fetch = jest.fn().mockRejectedValue(new Error('x')) as unknown as typeof fetch;
-  const request = getRecommendations({ kind: 'favorites', ids: [1, 2, 3] }, []);
+  const request = getRecommendations({ kind: 'favorites', ids: [1, 2, 3] }, [], [], false);
   await expect(request).rejects.toBeInstanceOf(ApiError);
 });
 
@@ -94,4 +101,52 @@ test('filters and genre colors', () => {
   expect(commonGenres(results)[0]).toBe('Action');
   expect(genreColor(['Action', 'Sports'])).toBe(genreColor(['Sports']));
   expect(genreColor([])).not.toBe('');
+});
+
+test('recent suggestions are newest first, without repeats, and limited', () => {
+  let library = addRecent(EMPTY_LIBRARY, [1, 2, 3]);
+  library = addRecent(library, [3, 4]);
+  expect(library.recentIds).toEqual([3, 4, 1, 2]);
+  const many: number[] = [];
+  for (let id = 1; id <= 150; id++) {
+    many.push(id);
+  }
+  expect(addRecent(library, many).recentIds.length).toBe(100);
+});
+
+test('a library saved by an older version still loads', async () => {
+  await AsyncStorage.setItem('library.v1', '{"agreed":true,"saved":[],"hidden":[]}');
+  expect(await loadLibrary()).toEqual({ ...EMPTY_LIBRARY, agreed: true });
+});
+
+test('pages join without repeats', () => {
+  const joined = joinPages([makeShow(1), makeShow(2)], [makeShow(2), makeShow(3)]);
+  const ids: number[] = [];
+  for (const show of joined) {
+    ids.push(show.id);
+  }
+  expect(ids).toEqual([1, 2, 3]);
+});
+
+test('mature shows stay off unless storage holds a real true', async () => {
+  for (const value of ['"true"', '1', 'null']) {
+    await AsyncStorage.setItem('library.v1', '{"agreed":true,"mature":' + value + '}');
+    expect((await loadLibrary()).mature).toBe(false);
+  }
+});
+
+test('right always means yes and left always means no', () => {
+  const width = 390;
+  for (const milliseconds of [0, 1, 16, 80, 300, 2000]) {
+    for (const length of [51, 120, 200, 380]) {
+      expect(decideSwipe(length, milliseconds, width)).not.toBe('left');
+      expect(decideSwipe(-length, milliseconds, width)).not.toBe('right');
+    }
+  }
+  expect(decideSwipe(80, 60, width)).toBe('right');
+  expect(decideSwipe(-80, 60, width)).toBe('left');
+  expect(decideSwipe(150, 1500, width)).toBe('right');
+  expect(decideSwipe(40, 10, width)).toBeNull();
+  expect(decideSwipe(80, 900, width)).toBeNull();
+  expect(decideSwipe(0, 0, width)).toBeNull();
 });

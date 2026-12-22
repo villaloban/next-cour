@@ -129,7 +129,7 @@ export function parseRecommendations(value: unknown): Recommendation[] {
 export function parseLibrary(value: unknown): Library {
   const fields = asFields(value);
   if (fields === null) {
-    return { agreed: false, saved: [], hidden: [] };
+    return { agreed: false, saved: [], hidden: [], recentIds: [], mature: false };
   }
   const hidden: HiddenShow[] = [];
   for (const item of asList(fields.hidden)) {
@@ -142,9 +142,18 @@ export function parseLibrary(value: unknown): Library {
       hidden.push({ id: id, title: asText(hiddenFields.title) });
     }
   }
+  const recentIds: number[] = [];
+  for (const item of asList(fields.recentIds)) {
+    const id = asId(item);
+    if (id !== null) {
+      recentIds.push(id);
+    }
+  }
   return {
     agreed: fields.agreed === true,
     saved: parseShows(fields.saved),
     hidden: hidden,
+    recentIds: recentIds,
+    mature: fields.mature === true,
   };
 }

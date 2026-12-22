@@ -17,7 +17,7 @@ MyAnimeList data.
 
 ## Launch it on your computer
 
-You need [Python 3.10 or newer](https://www.python.org/downloads/),
+You need [Python 3.12 or newer](https://www.python.org/downloads/),
 [Node.js 22 or newer](https://nodejs.org), and a free MyAnimeList API key.
 
 ### 1. Get a MyAnimeList API key
@@ -139,6 +139,7 @@ Each part has one job and only knows about the next one:
 | `server/nextcour/security.py` | Rate limits, safe errors, security headers |
 | `server/nextcour/validation.py` | Checks everything people send |
 | `server/nextcour/service.py` | Connects the pieces |
+| `server/nextcour/audience.py` | Who each show is suitable for |
 | `server/nextcour/recommender.py` | The recommendation math |
 | `server/nextcour/mal_client.py` | The only file that calls MyAnimeList |
 
@@ -152,7 +153,9 @@ its users' data on a server, and data you never keep can't leak.
 
 - Sequels are grouped by title, so an oddly named one can slip through.
 - It compares genres. It doesn't know about art style, pacing or studios.
-- Mature-rated shows (R+ and Rx) are left out, to suit a general audience.
+- Mature shows (ecchi and R+) are off until an adult turns them on in Settings. Explicit
+  shows (Rx) are never included.
+- The 18+ check takes people at their word.
 
 Anime information and posters come from MyAnimeList. Next Cour is not affiliated with or
 endorsed by MyAnimeList.

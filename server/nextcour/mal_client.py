@@ -15,7 +15,7 @@ LIST_PAGE_SIZE = 1000
 MAX_LIST_PAGES = 5
 
 SHOW_FIELDS = (
-    "id,title,main_picture,synopsis,mean,num_list_users,"
+    "id,title,alternative_titles,main_picture,synopsis,mean,num_list_users,"
     "media_type,start_date,genres,rating,nsfw,num_episodes"
 )
 
@@ -38,6 +38,8 @@ def show_from_node(node):
         genres.append(genre["name"])
 
     show = Show(node["id"], node["title"], genres)
+    other_titles = node.get("alternative_titles") or {}
+    show.english_title = (other_titles.get("en") or "").strip()
     pictures = node.get("main_picture") or {}
     show.image_url = safe_image_url(pictures.get("large") or pictures.get("medium"))
     show.synopsis = (node.get("synopsis") or "")[0:MAX_SYNOPSIS_LENGTH]
@@ -47,6 +49,7 @@ def show_from_node(node):
     show.start_date = node.get("start_date") or ""
     show.episodes = node.get("num_episodes") or 0
     show.age_rating = node.get("rating") or ""
+    show.nsfw_label = node.get("nsfw") or ""
     return show
 
 
@@ -78,7 +81,7 @@ class MalClient:
         return body
 
     def fetch_popular(self, limit, offset):
-        """Return popular shows that are suitable for a general audience."""
+        """Return popular shows of every kind. The catalog sorts out who sees what."""
         response = self._get(
             "/anime/ranking",
             {
@@ -86,6 +89,7 @@ class MalClient:
                 "limit": limit,
                 "offset": offset,
                 "fields": SHOW_FIELDS,
+                "nsfw": "true",
             },
         )
         if response.status_code != 200:
@@ -93,11 +97,7 @@ class MalClient:
 
         shows = []
         for entry in self._read_json(response)["data"]:
-            node = entry["node"]
-            # "white" is MyAnimeList's label for safe for work.
-            if node.get("nsfw") != "white":
-                continue
-            shows.append(show_from_node(node))
+            shows.append(show_from_node(entry["node"]))
         return shows
 
     def fetch_user_list(self, username):
@@ -109,7 +109,13 @@ class MalClient:
             response = self._get(
                 path,
                 {
-                    "fields": "list_status,genres,start_date",
+                    "fields": (
+                        "list_status,alternative_titles,genres,"
+                        "start_date,rating,nsfw"
+                    ),
+                    # Without this, MyAnimeList leaves mature shows out, and we
+                    # could recommend something already on the list.
+                    "nsfw": "true",
                     "limit": LIST_PAGE_SIZE,
                     "offset": page * LIST_PAGE_SIZE,
                 },

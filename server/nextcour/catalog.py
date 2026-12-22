@@ -6,6 +6,7 @@ This is public anime information only. No personal data is kept here.
 import threading
 import time
 
+from nextcour.audience import is_suitable
 from nextcour.errors import AppError, source_unavailable
 from nextcour.franchise import first_entries
 
@@ -13,17 +14,6 @@ MAX_AGE_SECONDS = 24 * 60 * 60
 RETRY_SECONDS = 60
 PAGE_SIZE = 500
 PAGE_COUNT = 3
-BLOCKED_AGE_RATINGS = ["r+", "rx"]
-BLOCKED_GENRES = ["Hentai", "Erotica", "Ecchi"]
-
-
-def is_allowed(show):
-    if show.age_rating in BLOCKED_AGE_RATINGS:
-        return False
-    for genre in show.genres:
-        if genre in BLOCKED_GENRES:
-            return False
-    return len(show.genres) > 0
 
 
 class Catalog:
@@ -31,17 +21,19 @@ class Catalog:
         self.client = client
         self.clock = clock
         self.lock = threading.Lock()
-        self.shows = []
+        # Two lists: one for everybody, and one that also has mature shows.
+        self.general_shows = []
+        self.all_shows = []
         self.refresh_at = None
 
     def _is_fresh(self):
         return self.refresh_at is not None and self.clock() < self.refresh_at
 
-    def get_shows(self):
+    def get_shows(self, mature_allowed):
         # Only one request refreshes. If we already have shows, the others
         # use the old ones right away instead of waiting in line.
         if not self._is_fresh():
-            must_wait = len(self.shows) == 0
+            must_wait = len(self.all_shows) == 0
             got_lock = self.lock.acquire(blocking=must_wait)
             if got_lock:
                 try:
@@ -49,40 +41,55 @@ class Catalog:
                         self._refresh(self.clock())
                 finally:
                     self.lock.release()
-        if len(self.shows) == 0:
+        if len(self.all_shows) == 0:
             raise source_unavailable()
-        return self.shows
+        if mature_allowed:
+            return self.all_shows
+        return self.general_shows
 
     def _refresh(self, now):
         try:
             found = []
             for page in range(PAGE_COUNT):
-                for show in self.client.fetch_popular(PAGE_SIZE, page * PAGE_SIZE):
-                    if is_allowed(show):
-                        found.append(show)
+                found = found + self.client.fetch_popular(PAGE_SIZE, page * PAGE_SIZE)
         except AppError:
             # Keep yesterday's shows if we have them, and try again soon.
             self.refresh_at = now + RETRY_SECONDS
             return
-        self.shows = first_entries(found)
+
+        general = []
+        everything = []
+        for show in found:
+            if len(show.genres) == 0:
+                continue
+            if is_suitable(show, False):
+                general.append(show)
+            if is_suitable(show, True):
+                everything.append(show)
+        self.general_shows = first_entries(general)
+        self.all_shows = first_entries(everything)
         self.refresh_at = now + MAX_AGE_SECONDS
 
-    def find_many(self, show_ids):
+    def find_many(self, show_ids, mature_allowed):
         wanted = set(show_ids)
         found = []
-        for show in self.get_shows():
+        for show in self.get_shows(mature_allowed):
             if show.id in wanted:
                 found.append(show)
         return found
 
-    def search(self, text, limit):
+    def search(self, text, start, limit, mature_allowed):
+        """Return one page of matches, and whether there are more after it."""
         wanted = text.lower()
         matches = []
-        for show in self.get_shows():
-            if wanted == "" or wanted in show.title.lower():
+        for show in self.get_shows(mature_allowed):
+            # Search both titles, so "Titan" and "Shingeki" both work.
+            both_titles = (show.english_title + " " + show.title).lower()
+            if wanted in both_titles:
                 matches.append(show)
         matches.sort(key=get_members, reverse=True)
-        return matches[0:limit]
+        end = start + limit
+        return {"shows": matches[start:end], "has_more": end < len(matches)}
 
 
 def get_members(show):

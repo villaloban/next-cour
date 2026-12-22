@@ -26,11 +26,10 @@ export default function MyList() {
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.page}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets>
-      <Text kind="title">Already scored your anime?</Text>
+    // Don't add automaticallyAdjustKeyboardInsets here. The box is already near
+    // the top, and iOS would push the heading under the bar.
+    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <Text kind="title">Use your scores</Text>
       <Text>
         Enter your own MyAnimeList username. We&apos;ll learn from your scores and skip everything on
         your list.

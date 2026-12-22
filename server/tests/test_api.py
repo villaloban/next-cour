@@ -1,7 +1,7 @@
 import pytest
 import requests
 
-from fakes import FakeClient
+from fakes import FakeClient, make_show
 from nextcour import create_app
 from nextcour.config import Config, ConfigError, load_config
 from nextcour.errors import AppError, source_unavailable
@@ -53,6 +53,47 @@ def test_hostile_usernames_are_refused(web, name):
 ])
 def test_bad_bodies_are_refused(web, body):
     assert web.post(URL, json=body).status_code == 400
+
+
+def test_recent_ids_are_checked(web):
+    good = {"favoriteIds": [1, 2, 6], "recentIds": [13]}
+    assert web.post(URL, json=good).status_code == 200
+    for bad in ["x", [0], list(range(1, 300))]:
+        body = {"favoriteIds": [1, 2, 6], "recentIds": bad}
+        assert web.post(URL, json=body).status_code == 400
+
+
+def test_english_titles_are_shown_and_both_can_be_searched(fake):
+    fake.shows[0].title = "Shinkai no Akari"
+    fake.shows[0].english_title = "Lanterns of the Deep"
+    web = create_app(make_config(), fake).test_client()
+    for text in ["shinkai", "lanterns"]:
+        found = web.get("/api/v1/shows?q=" + text).json["shows"]
+        assert found[0]["title"] == "Lanterns of the Deep"
+
+
+def test_browsing_goes_page_by_page(fake):
+    for number in range(130):
+        fake.shows.append(make_show(500 + number, "Tale " + "x" * number, ["Drama"]))
+    web = create_app(make_config(), fake).test_client()
+    seen = []
+    start = 0
+    has_more = True
+    while has_more:
+        page = web.get("/api/v1/shows?start=" + str(start)).json
+        for show in page["shows"]:
+            seen.append(show["id"])
+        has_more = page["hasMore"]
+        start = start + len(page["shows"])
+    assert len(seen) == len(set(seen))
+    assert len(seen) > 120
+    past_the_end = web.get("/api/v1/shows?start=9999").json
+    assert past_the_end == {"shows": [], "hasMore": False}
+
+
+@pytest.mark.parametrize("start", ["-1", "x", "1.5", "99999", "", "1;2", "\u0661"])
+def test_bad_page_starts_are_refused(web, start):
+    assert web.get("/api/v1/shows", query_string={"start": start}).status_code == 400
 
 
 def test_broken_json_and_huge_bodies(web):
@@ -150,7 +191,9 @@ def test_client_pages_safely_and_reads_the_documented_format(monkeypatch):
         calls.append([url, params["offset"]])
         assert headers["X-MAL-CLIENT-ID"] == "abc"
         assert allow_redirects is False
-        node = {"id": 5, "title": "T", "genres": [{"id": 1, "name": "Drama"}]}
+        assert params["nsfw"] == "true"
+        node = {"id": 5, "title": "T", "genres": [{"id": 1, "name": "Drama"}], "nsfw": "gray",
+                "alternative_titles": {"en": "English T", "ja": "x", "synonyms": []}}
         body = {"data": [{"node": node, "list_status": {"score": 8}}], "paging": {}}
         if len(calls) == 1:
             body["paging"]["next"] = "https://evil.example/steal"
@@ -160,6 +203,9 @@ def test_client_pages_safely_and_reads_the_documented_format(monkeypatch):
     found = MalClient("abc").fetch_user_list("name")
     assert found[0].score == 8
     assert found[0].show.genres == ["Drama"]
+    assert found[0].show.title == "T"
+    assert found[0].show.nsfw_label == "gray"
+    assert found[0].show.display_title() == "English T"
     assert len(calls) == 2
     assert calls[1] == ["https://api.myanimelist.net/v2/users/name/animelist", 1000]
 

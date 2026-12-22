@@ -4,7 +4,9 @@
 class Show:
     def __init__(self, show_id, title, genres):
         self.id = show_id
+        # The original title. Used for matching seasons, which it does best.
         self.title = title
+        self.english_title = ""
         self.genres = genres
         self.image_url = None
         self.synopsis = ""
@@ -14,11 +16,18 @@ class Show:
         self.start_date = ""
         self.episodes = 0
         self.age_rating = ""
+        self.nsfw_label = ""
+
+    def display_title(self):
+        """What people see: the English title, if there is one."""
+        if self.english_title != "":
+            return self.english_title
+        return self.title
 
     def to_dict(self):
         return {
             "id": self.id,
-            "title": self.title,
+            "title": self.display_title(),
             "genres": self.genres,
             "imageUrl": self.image_url,
             "synopsis": self.synopsis,

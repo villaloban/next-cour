@@ -11,6 +11,7 @@ def make_show(show_id, title, genres, mean=7.5, members=1000, start="2020-01-01"
     show.start_date = start
     show.media_type = "tv"
     show.episodes = 12
+    show.nsfw_label = "white"
     show.synopsis = "An invented show used for testing."
     return show
 

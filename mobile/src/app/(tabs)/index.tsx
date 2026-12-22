@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { genreColor } from '@/domain/genreColor';
 import { Show } from '@/domain/types';
+import { useLibrary } from '@/state/LibraryProvider';
 import { useRecommendations } from '@/state/RecommendationsProvider';
 import { useShowSearch } from '@/state/useShowSearch';
 import { Button } from '@/ui/Button';
@@ -41,9 +42,11 @@ export default function Discover() {
   const theme = useTheme();
   const screen = useWindowDimensions();
   const { start, status } = useRecommendations();
+  const { library } = useLibrary();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<Show[]>([]);
-  const { shows, loading, errorMessage, retry } = useShowSearch(text);
+  const { shows, loading, hasMore, moreFailed, errorMessage, loadMore, retry } =
+    useShowSearch(text, library.mature);
   const width = tileWidth(screen.width, COLUMNS, space.medium);
 
   function isPicked(id: number): boolean {
@@ -99,6 +102,13 @@ export default function Discover() {
     );
   }
 
+  let footer = undefined;
+  if (moreFailed) {
+    footer = <Button label="Load more" kind="quiet" onPress={loadMore} />;
+  } else if (hasMore) {
+    footer = <ActivityIndicator color={theme.primary} style={styles.more} />;
+  }
+
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.background }}>
       <FlatList
@@ -134,6 +144,10 @@ export default function Discover() {
           </View>
         }
         ListEmptyComponent={empty}
+        ListFooterComponent={footer}
+        // Ask for the next page about one and a half screens early.
+        onEndReached={loadMore}
+        onEndReachedThreshold={1.5}
         renderItem={(row) => (
           <PosterTile
             show={row.item}
@@ -159,6 +173,7 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.large },
   link: { minHeight: 44, justifyContent: 'center' },
   linkText: { fontWeight: '600', textDecorationLine: 'underline' },
+  more: { paddingVertical: space.large },
   waiting: { padding: space.huge, gap: space.medium, alignItems: 'center' },
   tray: {
     flexDirection: 'row',

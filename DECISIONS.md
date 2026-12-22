@@ -44,35 +44,58 @@ Each choice lists what else was possible, why this one won, and what it costs.
   out everything else, and counting only the best season would hide a bad one. So we
   average the scored seasons. Seasons are matched by title, which can miss odd names.
 
-## 6. Memory instead of Redis
+## 6. Different picks each time
+- **Same input, same picks:** easy to test, but boring by the second visit.
+- **Fully random:** always different, but often a bad match.
+- **Chosen:** good matches with a little luck added. The phone remembers the last 100
+  suggestions, and those wait their turn. Reasons also rotate between the shows you liked.
+- **Cost:** the very best match may not come first every time.
+
+## 7. Memory instead of Redis
 - **Redis:** lets several servers share the catalog and rate limits.
 - **Chosen:** plain memory with one server process, because there's no traffic yet.
 - **Cost:** a restart clears it, and Redis is needed before adding a second process.
 
-## 7. React's own state tools
+## 8. React's own state tools
 - **Redux or Zustand:** useful when many screens share a lot of changing data.
 - **Chosen:** two small providers, for the library and the current results.
 - **Cost:** a much bigger app might outgrow them.
 
-## 8. AsyncStorage for saved shows
+## 9. AsyncStorage for saved shows
 - **SQLite:** better for thousands of items or searching.
 - **Encrypted storage:** right for passwords and tokens. The app has none.
 - **Chosen:** AsyncStorage, for one small list that isn't secret.
 
-## 9. Design
+## 10. Design
 - **Streaming style, like Crunchyroll:** dark, a big banner and scrolling rows. Familiar,
   but it would look like a copy, and rows suit browsing thousands of shows.
 - **Tracker style, like AniList:** compact lists and stats. Good for logging episodes, but
   it buries the art.
-- **Swipe cards:** fun, but slow to compare, and easy to dismiss a show by accident.
-- **Chosen:** title cards. Each pick fills the screen with a big poster, chunky lettering
+- **Chosen:** title cards you swipe. Each pick fills the screen with a big poster, chunky lettering
   and a bold color, like the title cards around an anime's ad breaks.
+- **Swiping:** right saves, left means "not for me". Flipping through pages felt stale in
+  testing on a phone. Undo fixes accidental swipes, and the buttons do the same thing for
+  people who can't swipe.
+- **Tab bar:** the floating iOS bar covered the main button. Adding padding under every
+  screen would work until a phone with a different size, so the bar now has its own space.
+- **English titles** are the ones MyAnimeList lists, never our own translation. Shows
+  without one keep their original title. Search finds both.
+- **More shows as you scroll.** Loading everything at once would be slow, and page numbers
+  interrupt browsing. The next 60 load just before you reach the end.
 - **Home is the poster wall.** You start picking right away, with no menu first.
 - **Color means genre** (`genreColor.ts`), so it isn't only decoration.
 - **Lettering:** Dela Gothic One, a heavy Japanese poster typeface with an open license.
   Everything small uses the phone's own font, which is easier to read.
 - **Cost:** it depends on good posters, and one card at a time is slow to scan. "Show all"
   gives a grid with genre filters.
+
+## 11. Mature shows
+- **On for everyone:** covers what many fans watch, but surprises others and risks rejection.
+- **Left out:** the safest for app review, but it ignores a real part of people's lists.
+- **Chosen:** a switch in Settings, off by default, with an 18+ question. The server treats
+  a missing or odd value as off or an error, never as on.
+- **Explicit shows are always blocked.** Apple doesn't allow them.
+- **Cost:** the app will probably need an 18+ age rating.
 
 ## The layer rules
 `app` uses `state` and `ui`. `state` uses `data`. Everything may use `domain`, and `domain`
