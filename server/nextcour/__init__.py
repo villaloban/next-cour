@@ -1,0 +1,33 @@
+"""Creates each part of the server and connects them. No logic lives here."""
+
+from flask import Flask
+
+from nextcour.catalog import Catalog
+from nextcour.config import load_config
+from nextcour.mal_client import MalClient
+from nextcour.routes import add_routes
+from nextcour.security import (
+    MAX_BODY_BYTES,
+    add_error_handlers,
+    add_security_headers,
+    make_limiter,
+)
+from nextcour.service import RecommendationService
+
+
+def create_app(config=None, client=None):
+    if config is None:
+        config = load_config()
+    if client is None:
+        client = MalClient(config.mal_client_id)
+
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = MAX_BODY_BYTES
+    catalog = Catalog(client)
+    service = RecommendationService(client, catalog)
+
+    limiter = make_limiter(app, config)
+    add_error_handlers(app)
+    add_security_headers(app)
+    add_routes(app, limiter, config, catalog, service)
+    return app

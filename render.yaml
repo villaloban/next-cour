@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: nextcour-api
+    runtime: python
+    rootDir: server
+    plan: free # Move to a paid plan before App Review, so it never sleeps.
+    buildCommand: pip install -r requirements.txt
+    # One process, because the catalog and rate limits live in its memory.
+    startCommand: gunicorn "nextcour:create_app()" --workers 1 --threads 8 --timeout 90
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: MAL_CLIENT_ID
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: OPERATOR_NAME
+        sync: false
+      # Render sits behind Cloudflare, which overwrites this header.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP

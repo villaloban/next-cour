@@ -1,0 +1,46 @@
+"""Plain data objects shared by the other files."""
+
+
+class Show:
+    def __init__(self, show_id, title, genres):
+        self.id = show_id
+        self.title = title
+        self.genres = genres
+        self.image_url = None
+        self.synopsis = ""
+        self.mean = None
+        self.members = 0
+        self.media_type = ""
+        self.start_date = ""
+        self.episodes = 0
+        self.age_rating = ""
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "title": self.title,
+            "genres": self.genres,
+            "imageUrl": self.image_url,
+            "synopsis": self.synopsis,
+            "mean": self.mean,
+            "mediaType": self.media_type,
+            "year": self.start_date[0:4],
+            "episodes": self.episodes,
+        }
+
+
+class RatedShow:
+    """A show plus the score a person gave it (1 to 10, or 0 for no score)."""
+
+    def __init__(self, show, score):
+        self.show = show
+        self.score = score
+
+
+class Recommendation:
+    def __init__(self, show, reason):
+        self.show = show
+        self.reason = reason
+
+    def to_dict(self):
+        return {"show": self.show.to_dict(), "reason": self.reason}

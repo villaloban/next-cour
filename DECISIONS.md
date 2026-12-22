@@ -1,0 +1,76 @@
+# Why it's built this way
+
+Each choice lists what else was possible, why this one won, and what it costs.
+
+## 1. React Native with Expo
+- **Swift and Kotlin:** the best native feel, but two apps to write and maintain.
+- **Flutter:** one codebase, but a new language (Dart).
+- **Website in a wrapper:** the fastest, but Apple can reject repackaged websites.
+- **Chosen:** Expo. One codebase, close to the React you're already learning, and it can
+  build for iOS and Android in the cloud.
+- **Cost:** you depend on Expo's updates.
+
+## 2. A server between the app and MyAnimeList
+- **App calls MyAnimeList directly:** nothing to host, but the key could be pulled
+  out of the app.
+- **Chosen:** our own server. It keeps the key private, and you can improve the
+  recommender without a new app release.
+- **Cost:** hosting, and the app can't get new results when the server is down.
+
+## 3. Python and Flask
+- **FastAPI:** checks input automatically and is a strong choice. It adds typing and
+  async ideas to learn, and this server only has two data routes.
+- **Django:** comes with accounts, a database and admin pages that we don't need.
+- **Node:** one language across the project, but you chose Python.
+- **Chosen:** Flask, because it's small enough to understand completely.
+- **Cost:** we wrote the input checks ourselves, in `validation.py`.
+
+## 4. No database and no accounts
+- **Postgres with accounts:** would sync saved shows between phones. It would also mean
+  passwords, account deletion and personal data to protect.
+- **Chosen:** saved shows stay on the phone, and lists are forgotten after each request.
+  MyAnimeList's agreement also rules out storing its users' data on a server.
+- **Cost:** no syncing, and a deleted app loses its saved shows.
+
+## 5. Comparing genres
+- **"People like you also liked":** often stronger, but it needs lots of users' ratings,
+  which we don't have and couldn't store.
+- **Asking an AI model:** flexible, but it costs money per request, can invent shows, and
+  would send people's lists to another company.
+- **Chosen:** genre weights based on your own scores. It works for the first user, is free
+  to run, and can explain every result.
+- **Cost:** it can't judge art style, pacing or writing.
+
+## 6. Memory instead of Redis
+- **Redis:** lets several servers share the catalog and rate limits.
+- **Chosen:** plain memory with one server process, because there's no traffic yet.
+- **Cost:** a restart clears it, and Redis is needed before adding a second process.
+
+## 7. React's own state tools
+- **Redux or Zustand:** useful when many screens share a lot of changing data.
+- **Chosen:** two small providers, for the library and the current results.
+- **Cost:** a much bigger app might outgrow them.
+
+## 8. AsyncStorage for saved shows
+- **SQLite:** better for thousands of items or searching.
+- **Encrypted storage:** right for passwords and tokens. The app has none.
+- **Chosen:** AsyncStorage, for one small list that isn't secret.
+
+## 9. Design
+- **Streaming style, like Crunchyroll:** dark, a big banner and scrolling rows. Familiar,
+  but it would look like a copy, and rows suit browsing thousands of shows.
+- **Tracker style, like AniList:** compact lists and stats. Good for logging episodes, but
+  it buries the art.
+- **Swipe cards:** fun, but slow to compare, and easy to dismiss a show by accident.
+- **Chosen:** title cards. Each pick fills the screen with a big poster, chunky lettering
+  and a bold color, like the title cards around an anime's ad breaks.
+- **Home is the poster wall.** You start picking right away, with no menu first.
+- **Color means genre** (`genreColor.ts`), so it isn't only decoration.
+- **Lettering:** Dela Gothic One, a heavy Japanese poster typeface with an open license.
+  Everything small uses the phone's own font, which is easier to read.
+- **Cost:** it depends on good posters, and one card at a time is slow to scan. "Show all"
+  gives a grid with genre filters.
+
+## The layer rules
+`app` uses `state` and `ui`. `state` uses `data`. Everything may use `domain`, and `domain`
+uses nothing. `npm run lint` and `pytest` fail if someone breaks these rules.
