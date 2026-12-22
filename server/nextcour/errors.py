@@ -25,7 +25,7 @@ def not_enough_ratings():
     return AppError(
         422,
         "not_enough_ratings",
-        "That list needs at least 3 scored shows. You can pick favorites instead.",
+        "That list needs at least 3 different series with scores. You can pick favorites instead.",
     )
 
 

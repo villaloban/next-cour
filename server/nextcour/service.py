@@ -2,7 +2,7 @@
 
 from nextcour.errors import invalid_input, not_enough_ratings
 from nextcour.models import RatedShow
-from nextcour.recommender import recommend
+from nextcour.recommender import merge_seasons, recommend
 
 RESULT_COUNT = 30
 MIN_RATED = 3
@@ -23,6 +23,7 @@ class RecommendationService:
             known_shows.append(entry.show)
             if entry.score > 0:
                 rated_shows.append(entry)
+        rated_shows = merge_seasons(rated_shows)
         if len(rated_shows) < MIN_RATED:
             raise not_enough_ratings()
         shows = self.catalog.get_shows()

@@ -1,6 +1,8 @@
 """Decides what to recommend. Pure Python: no web, no database, no API.
 
 How it works:
+0. Seasons of one series are averaged into a single score, so a long series
+   doesn't count more than a short one.
 1. Every genre gets a weight. Genres on shows you scored above your own
    average go up, and genres on shows you scored below it go down.
 2. Rare genres count for more. Sharing "Time Travel" says more about your
@@ -11,8 +13,13 @@ How it works:
 
 import math
 
-from nextcour.franchise import franchise_key
-from nextcour.models import Recommendation
+from nextcour.franchise import (
+    first_released,
+    franchise_key,
+    group_by_franchise,
+    same_franchise,
+)
+from nextcour.models import RatedShow, Recommendation
 
 TASTE_SHARE = 0.75
 QUALITY_SHARE = 0.25
@@ -42,6 +49,23 @@ def genre_rarity(shows):
     for genre in counts:
         rarity[genre] = 1 + math.log(len(shows) / counts[genre])
     return rarity
+
+
+def merge_seasons(rated_shows):
+    """Turn every series into one rating: the average of its scored entries."""
+    scores = {}
+    shows = []
+    for rated in rated_shows:
+        scores[rated.show.id] = rated.score
+        shows.append(rated.show)
+
+    merged = []
+    for group in group_by_franchise(shows):
+        total = 0
+        for show in group:
+            total = total + scores[show.id]
+        merged.append(RatedShow(first_released(group), total / len(group)))
+    return merged
 
 
 def average_score(rated_shows):
@@ -123,6 +147,16 @@ def explain(show, rated_shows, baseline, rarity):
     }
 
 
+def is_known_franchise(show, known_franchises):
+    key = franchise_key(show.title)
+    if key in known_franchises:
+        return True
+    for known in known_franchises:
+        if same_franchise(key, known):
+            return True
+    return False
+
+
 def get_score(item):
     return item["score"]
 
@@ -148,7 +182,7 @@ def recommend(rated_shows, known_shows, catalog_shows, hidden_ids, limit):
     for show in catalog_shows:
         if show.id in known_ids:
             continue
-        if franchise_key(show.title) in known_franchises:
+        if is_known_franchise(show, known_franchises):
             continue
         match = taste_match(show, weights, rarity)
         strongest = max(strongest, abs(match))
