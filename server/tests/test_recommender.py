@@ -98,27 +98,15 @@ def test_catalog_filters_caches_and_survives_an_outage():
     now = [0]
     client = CountingClient()
     catalog = Catalog(client, clock=lambda: now[0])
+    catalog.refresh_if_due()
     assert len(catalog.get_shows(False)) == 1
-    catalog.get_shows(False)
+    catalog.refresh_if_due()
     assert client.calls == 3
     client.broken = True
     now[0] = 25 * 60 * 60
-    assert len(catalog.get_shows(False)) == 1
-
-
-def test_visitors_do_not_wait_during_a_refresh():
-    now = [0]
-    client = CountingClient()
-    catalog = Catalog(client, clock=lambda: now[0])
-    catalog.get_shows(False)
-    now[0] = 25 * 60 * 60
-    # Pretend that someone else is refreshing right now.
-    catalog.lock.acquire()
-    assert len(catalog.get_shows(False)) == 1
-    assert client.calls == 3
-    catalog.lock.release()
-    catalog.get_shows(False)
+    catalog.refresh_if_due()
     assert client.calls == 6
+    assert len(catalog.get_shows(False)) == 1
 
 
 def big_catalog():

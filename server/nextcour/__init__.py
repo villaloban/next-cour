@@ -1,5 +1,7 @@
 """Creates each part of the server and connects them. No logic lives here."""
 
+import logging
+
 from flask import Flask
 
 from nextcour.catalog import Catalog
@@ -15,7 +17,16 @@ from nextcour.security import (
 from nextcour.service import RecommendationService
 
 
+def start_logging():
+    # Our own short messages only. Other packages may log visitors' addresses.
+    log = logging.getLogger("nextcour")
+    log.setLevel(logging.INFO)
+    if len(log.handlers) == 0:
+        log.addHandler(logging.StreamHandler())
+
+
 def create_app(config=None, client=None, load_early=False):
+    start_logging()
     if config is None:
         config = load_config()
     if client is None:
@@ -27,6 +38,8 @@ def create_app(config=None, client=None, load_early=False):
     catalog = Catalog(client)
     if load_early:
         catalog.start_background_refresh()
+    else:
+        catalog.refresh_if_due()
     service = RecommendationService(client, catalog)
 
     limiter = make_limiter(app, config)

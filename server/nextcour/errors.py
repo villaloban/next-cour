@@ -35,3 +35,11 @@ def source_unavailable():
         "source_unavailable",
         "The anime database isn't responding. Please try again in a minute.",
     )
+
+
+def still_starting():
+    return AppError(
+        503,
+        "starting",
+        "The server is waking up. Please try again in a few seconds.",
+    )

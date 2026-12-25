@@ -1,32 +1,81 @@
-"""Checks that shows are ready before people ask for them."""
+"""Checks how shows are loaded, above all when MyAnimeList is slow or down."""
 
 import threading
+import time
+
+import pytest
 
 from fakes import FakeClient, make_show
-from nextcour.catalog import EARLY_SECONDS, MAX_AGE_SECONDS, RETRY_SECONDS, Catalog
-from nextcour.errors import source_unavailable
+from nextcour import catalog as catalog_file
+from nextcour import create_app
+from nextcour.catalog import MAX_WAITING, RETRY_SECONDS, Catalog
+from nextcour.config import Config
+from nextcour.errors import AppError, source_unavailable
 
 
-def test_refreshes_shortly_before_the_shows_get_old():
-    now = [0]
-    client = FakeClient()
-    catalog = Catalog(client, clock=lambda: now[0])
-    catalog.refresh_if_due()
-    calls = client.popular_calls
-    now[0] = MAX_AGE_SECONDS - EARLY_SECONDS - 1
-    catalog.refresh_if_due()
-    assert client.popular_calls == calls
-    now[0] = MAX_AGE_SECONDS - EARLY_SECONDS + 1
-    catalog.refresh_if_due()
-    assert client.popular_calls == calls * 2
+class SilentClient:
+    """MyAnimeList never answers until the test lets it."""
+
+    def __init__(self):
+        self.answer = threading.Event()
+        self.calls = 0
+
+    def fetch_popular(self, limit, offset):
+        self.calls = self.calls + 1
+        self.answer.wait(10)
+        return [make_show(offset + 1, "Show Number " + str(offset), ["Drama"])]
 
 
-def test_a_failed_first_load_waits_before_trying_again():
+def test_many_visitors_cannot_block_the_server(monkeypatch):
+    monkeypatch.setattr(catalog_file, "WAIT_SECONDS", 1)
+    client = SilentClient()
+    config = Config("x", "a@example.com", "T", "")
+    app = create_app(config, client, load_early=True)
+    codes = []
+
+    def visit():
+        response = app.test_client().get("/api/v1/shows")
+        codes.append(response.json["error"]["code"])
+
+    visitors = []
+    for number in range(20):
+        visitors.append(threading.Thread(target=visit))
+    for visitor in visitors:
+        visitor.start()
+    time.sleep(0.4)
+
+    # Only a few are still waiting. The rest already have an answer.
+    waiting = 0
+    for visitor in visitors:
+        if visitor.is_alive():
+            waiting = waiting + 1
+    assert waiting <= MAX_WAITING
+    assert app.test_client().get("/health").status_code == 200
+    for visitor in visitors:
+        visitor.join(5)
+    assert codes == ["starting"] * 20
+    # Twenty visitors, but MyAnimeList was only asked once for each page.
+    assert client.calls == 3
+
+    client.answer.set()
+    for attempt in range(50):
+        response = app.test_client().get("/api/v1/shows")
+        if response.status_code == 200:
+            break
+        time.sleep(0.05)
+    assert response.status_code == 200
+
+
+def test_a_failed_first_load_answers_at_once_and_retries_later():
     now = [0]
     client = FakeClient()
     client.error = source_unavailable()
     catalog = Catalog(client, clock=lambda: now[0])
     catalog.refresh_if_due()
+    started = time.time()
+    with pytest.raises(AppError):
+        catalog.get_shows(False)
+    assert time.time() - started < 1
     calls = client.popular_calls
     now[0] = RETRY_SECONDS - 1
     catalog.refresh_if_due()
@@ -37,19 +86,28 @@ def test_a_failed_first_load_waits_before_trying_again():
     assert len(catalog.get_shows(False)) > 0
 
 
-def test_a_failed_refresh_keeps_old_shows_and_waits():
+def test_one_failed_page_still_gives_shows():
+    class PartlyBroken:
+        broken = True
+
+        def fetch_popular(self, limit, offset):
+            if offset > 0 and self.broken:
+                raise source_unavailable()
+            return [make_show(offset + 1, "Show Number " + str(offset), ["Drama"])]
+
     now = [0]
-    client = FakeClient()
+    client = PartlyBroken()
     catalog = Catalog(client, clock=lambda: now[0])
     catalog.refresh_if_due()
-    client.error = source_unavailable()
-    now[0] = MAX_AGE_SECONDS + 1
+    assert len(catalog.get_shows(False)) == 1
+    client.broken = False
+    now[0] = RETRY_SECONDS + 1
     catalog.refresh_if_due()
-    calls = client.popular_calls
-    now[0] = now[0] + 30
+    assert len(catalog.get_shows(False)) == 3
+    client.broken = True
+    now[0] = 48 * 60 * 60
     catalog.refresh_if_due()
-    assert client.popular_calls == calls
-    assert len(catalog.get_shows(False)) > 0
+    assert len(catalog.get_shows(False)) == 3
 
 
 def test_pages_are_fetched_together_and_stay_in_order():
@@ -63,6 +121,7 @@ def test_pages_are_fetched_together_and_stay_in_order():
             return [make_show(offset + 1, "Show Number " + str(offset), ["Drama"])]
 
     catalog = Catalog(PagedClient())
+    catalog.refresh_if_due()
     ids = []
     for show in catalog.get_shows(False):
         ids.append(show.id)

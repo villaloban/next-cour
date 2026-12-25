@@ -1,5 +1,6 @@
 """The only file that talks to the MyAnimeList API."""
 
+import logging
 from urllib.parse import quote, urlparse
 
 import requests
@@ -7,9 +8,12 @@ import requests
 from nextcour.errors import list_not_available, source_unavailable
 from nextcour.models import RatedShow, Show
 
+log = logging.getLogger(__name__)
+
 BASE_URL = "https://api.myanimelist.net/v2"
 IMAGE_HOSTS = ["cdn.myanimelist.net", "api-cdn.myanimelist.net"]
-TIMEOUT_SECONDS = 15
+# How long to wait for a connection, and then for an answer.
+TIMEOUT_SECONDS = (5, 25)
 MAX_SYNOPSIS_LENGTH = 1500
 LIST_PAGE_SIZE = 1000
 MAX_LIST_PAGES = 5
@@ -67,9 +71,13 @@ class MalClient:
                 timeout=TIMEOUT_SECONDS,
                 allow_redirects=False,
             )
-        except requests.RequestException:
+        except requests.RequestException as error:
+            # Only the kind of error. The path could hold a username.
+            log.warning("MyAnimeList request failed: %s", type(error).__name__)
             # "from None" keeps the request (and its headers) out of the logs.
             raise source_unavailable() from None
+        if response.status_code != 200:
+            log.warning("MyAnimeList answered with status %d", response.status_code)
         return response
 
     def _read_json(self, response):

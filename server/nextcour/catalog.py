@@ -1,7 +1,8 @@
 """Holds the popular shows we can recommend, refreshed once a day.
 
-The server loads them as soon as it starts and refreshes them in the
-background, so people almost never wait for MyAnimeList.
+One background worker is the only thing that asks MyAnimeList for them. A
+visitor never does, so a slow MyAnimeList can't fill the server with people
+waiting in line.
 
 This is public anime information only. No personal data is kept here.
 """
@@ -12,35 +13,34 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from nextcour.audience import is_suitable
-from nextcour.errors import AppError, source_unavailable
+from nextcour.errors import AppError, source_unavailable, still_starting
 from nextcour.franchise import first_entries
 
+log = logging.getLogger(__name__)
+
 MAX_AGE_SECONDS = 24 * 60 * 60
-RETRY_SECONDS = 60
-# The background worker refreshes this long before the shows get old.
-EARLY_SECONDS = 30 * 60
-CHECK_SECONDS = 30
+RETRY_SECONDS = 20
+CHECK_SECONDS = 5
 PAGE_SIZE = 500
 PAGE_COUNT = 3
+# Right after the server starts, a few visitors may wait a moment for the
+# first shows. The rest are told to try again, so there is always room left
+# to answer health checks.
+MAX_WAITING = 4
+WAIT_SECONDS = 8
 
 
 class Catalog:
     def __init__(self, client, clock=time.monotonic):
         self.client = client
         self.clock = clock
-        self.lock = threading.Lock()
         # Two lists: one for everybody, and one that also has mature shows.
         self.general_shows = []
         self.all_shows = []
-        # When a request must refresh, and when the background worker should.
         self.refresh_at = None
-        self.worker_refresh_at = None
-
-    def _is_fresh(self):
-        return self.refresh_at is not None and self.clock() < self.refresh_at
-
-    def _worker_can_wait(self):
-        return self.worker_refresh_at is not None and self.clock() < self.worker_refresh_at
+        self.last_try_failed = False
+        self.loaded = threading.Event()
+        self.seats = threading.Semaphore(MAX_WAITING)
 
     def start_background_refresh(self):
         # A daemon thread stops by itself when the server stops.
@@ -54,66 +54,83 @@ class Catalog:
             except Exception as error:
                 # Keep the worker alive. Log only the kind of error, because
                 # its message could hold private details.
-                logging.error("Background refresh failed: %s", type(error).__name__)
+                log.error("Background refresh failed: %s", type(error).__name__)
+                self.refresh_at = self.clock() + RETRY_SECONDS
             time.sleep(CHECK_SECONDS)
 
     def refresh_if_due(self):
-        with self.lock:
-            if not self._worker_can_wait():
-                self._refresh(self.clock())
+        if self.refresh_at is None or self.clock() >= self.refresh_at:
+            self._refresh()
 
     def get_shows(self, mature_allowed):
-        # Only one request refreshes. If we already have shows, the others
-        # use the old ones right away instead of waiting in line.
-        if not self._is_fresh():
-            must_wait = len(self.all_shows) == 0
-            got_lock = self.lock.acquire(blocking=must_wait)
-            if got_lock:
-                try:
-                    if not self._is_fresh():
-                        self._refresh(self.clock())
-                finally:
-                    self.lock.release()
-        if len(self.all_shows) == 0:
-            raise source_unavailable()
+        if not self.loaded.is_set():
+            self._wait_a_moment()
         if mature_allowed:
             return self.all_shows
         return self.general_shows
 
-    def _refresh(self, now):
-        try:
-            found = self._fetch_all_pages()
-        except AppError:
-            # Keep yesterday's shows if we have them, and try again soon.
-            self.refresh_at = now + RETRY_SECONDS
-            self.worker_refresh_at = self.refresh_at
+    def _wait_a_moment(self):
+        if self.last_try_failed:
+            raise source_unavailable()
+        got_seat = self.seats.acquire(blocking=False)
+        if got_seat:
+            try:
+                self.loaded.wait(WAIT_SECONDS)
+            finally:
+                self.seats.release()
+        if self.loaded.is_set():
             return
+        if self.last_try_failed:
+            raise source_unavailable()
+        raise still_starting()
 
+    def _refresh(self):
+        started = self.clock()
+        found = self._fetch_all_pages()
         general = []
         everything = []
-        for show in found:
+        for show in found["shows"]:
             if len(show.genres) == 0:
                 continue
             if is_suitable(show, False):
                 general.append(show)
             if is_suitable(show, True):
                 everything.append(show)
-        self.general_shows = first_entries(general)
-        self.all_shows = first_entries(everything)
-        self.refresh_at = now + MAX_AGE_SECONDS
-        self.worker_refresh_at = self.refresh_at - EARLY_SECONDS
+
+        finished = self.clock()
+        self.last_try_failed = found["failed_pages"] > 0
+        self.refresh_at = finished + MAX_AGE_SECONDS
+        if self.last_try_failed:
+            self.refresh_at = finished + RETRY_SECONDS
+        log.info(
+            "Shows found: %d. Pages that failed: %d. Seconds: %.1f",
+            len(everything), found["failed_pages"], finished - started,
+        )
+
+        # Part of the list is better than nothing, but never swap a full list
+        # for a shorter one because of an outage.
+        if self.last_try_failed and len(everything) <= len(self.all_shows):
+            return
+        if len(general) > 0:
+            self.general_shows = first_entries(general)
+            self.all_shows = first_entries(everything)
+            self.loaded.set()
 
     def _fetch_all_pages(self):
         """Ask for every page at the same time instead of one after another."""
+        shows = []
+        failed_pages = 0
         with ThreadPoolExecutor(max_workers=PAGE_COUNT) as pool:
             jobs = []
             for page in range(PAGE_COUNT):
                 job = pool.submit(self.client.fetch_popular, PAGE_SIZE, page * PAGE_SIZE)
                 jobs.append(job)
-            found = []
             for job in jobs:
-                found = found + job.result()
-        return found
+                try:
+                    shows = shows + job.result()
+                except AppError:
+                    failed_pages = failed_pages + 1
+        return {"shows": shows, "failed_pages": failed_pages}
 
     def find_many(self, show_ids, mature_allowed):
         wanted = set(show_ids)

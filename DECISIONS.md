@@ -106,8 +106,10 @@ Each choice lists what else was possible, why this one won, and what it costs.
 - **A loading screen or animation:** hides the wait but doesn't shorten it.
 - **Saving MyAnimeList's shows in a file on the server:** fast, but a second copy that can
   get out of date, and the free host erases files anyway.
-- **Chosen on the server:** load shows when the server starts, all three pages at once, and
-  refresh them in the background before they get old.
+- **Letting each visitor load the shows if they're missing:** simple, but when MyAnimeList
+  was slow, waiting visitors filled the whole server and it stopped answering.
+- **Chosen on the server:** one background worker loads the shows, all three pages at once.
+  Visitors only read them. A few may wait 8 seconds, and the rest are asked to try again.
 - **Chosen on the phone:** keep the first page of posters for up to a week. Show it at once,
   then swap in fresh ones. Grids use MyAnimeList's smaller pictures, and the title font
   holds only the letters we need.
