@@ -7,7 +7,7 @@ function forbid(folder, layers) {
   for (const layer of layers) {
     patterns.push({
       group: ['@/' + layer + '/*', '**/../' + layer + '/*'],
-      message: folder + ' must not use ' + layer + '. See DECISIONS.md.',
+      message: folder + ' must not use ' + layer + '. See docs/decisions.md.',
     });
   }
   return {

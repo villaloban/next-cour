@@ -6,22 +6,21 @@ Each choice lists what else was possible, why this one won, and what it costs.
 - **Swift and Kotlin:** the best native feel, but two apps to write and maintain.
 - **Flutter:** one codebase, but a new language (Dart).
 - **Website in a wrapper:** the fastest, but Apple can reject repackaged websites.
-- **Chosen:** Expo. One codebase, close to the React you're already learning, and it can
-  build for iOS and Android in the cloud.
-- **Cost:** you depend on Expo's updates.
+- **Chosen:** Expo. One codebase in React, and it can build for iOS and Android in the cloud.
+- **Cost:** the project depends on Expo's updates.
 
 ## 2. A server between the app and MyAnimeList
 - **App calls MyAnimeList directly:** nothing to host, but the key could be pulled
   out of the app.
-- **Chosen:** our own server. It keeps the key private, and you can improve the
-  recommender without a new app release.
+- **Chosen:** our own server. It keeps the key private, and the recommender can
+  improve without a new app release.
 - **Cost:** hosting, and the app can't get new results when the server is down.
 
 ## 3. Python and Flask
 - **FastAPI:** checks input automatically and is a strong choice. It adds typing and
   async ideas to learn, and this server only has two data routes.
 - **Django:** comes with accounts, a database and admin pages that we don't need.
-- **Node:** one language across the project, but you chose Python.
+- **Node:** one language across the project, but Python suits the data work better.
 - **Chosen:** Flask, because it's small enough to understand completely.
 - **Cost:** we wrote the input checks ourselves, in `validation.py`.
 
@@ -37,7 +36,7 @@ Each choice lists what else was possible, why this one won, and what it costs.
   which we don't have and couldn't store.
 - **Asking an AI model:** flexible, but it costs money per request, can invent shows, and
   would send people's lists to another company.
-- **Chosen:** genre weights based on your own scores. It works for the first user, is free
+- **Chosen:** genre weights based on the person's own scores. It works for the first user, is free
   to run, and can explain every result.
 - **Cost:** it can't judge art style, pacing or writing.
 - **Series count once.** A list can hold nine Gintama entries. Counting each would drown
@@ -48,7 +47,7 @@ Each choice lists what else was possible, why this one won, and what it costs.
 - **Same input, same picks:** easy to test, but boring by the second visit.
 - **Fully random:** always different, but often a bad match.
 - **Chosen:** good matches with a little luck added. The phone remembers the last 100
-  suggestions, and those wait their turn. Reasons also rotate between the shows you liked.
+  suggestions, and those wait their turn. Reasons also rotate between the shows the person liked.
 - **Cost:** the very best match may not come first every time.
 
 ## 7. Memory instead of Redis
@@ -71,8 +70,8 @@ Each choice lists what else was possible, why this one won, and what it costs.
   but it would look like a copy, and rows suit browsing thousands of shows.
 - **Tracker style, like AniList:** compact lists and stats. Good for logging episodes, but
   it buries the art.
-- **Chosen:** title cards you swipe. Each pick fills the screen with a big poster, chunky lettering
-  and a bold color, like the title cards around an anime's ad breaks.
+- **Chosen:** title cards to swipe. Each pick fills the screen with a big poster, chunky
+  lettering and a bold color, like the title cards around an anime's ad breaks.
 - **Swiping:** right saves, left means "not for me". Flipping through pages felt stale in
   testing on a phone. Undo fixes accidental swipes, and the buttons do the same thing for
   people who can't swipe.
@@ -87,7 +86,7 @@ Each choice lists what else was possible, why this one won, and what it costs.
   works. The cost is losing the built-in glass look.
 - **Genre buttons wrap onto new lines.** One sideways row saves space, but in testing on a
   phone it looked cut off. The 8 most common show first, and More opens the rest.
-- **Home is the poster wall.** You start picking right away, with no menu first.
+- **Home is the poster wall.** People start picking right away, with no menu first.
 - **Color means genre** (`genreColor.ts`), so it isn't only decoration.
 - **Lettering:** Dela Gothic One, a heavy Japanese poster typeface with an open license.
   Everything small uses the phone's own font, which is easier to read.

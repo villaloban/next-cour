@@ -38,7 +38,7 @@ Paste these into App Store Connect. Character limits are in brackets.
 
 **Copyright:** 2026 followed by your legal name
 
-**Reviewer notes:** in `STORE_CHECKLIST.md`
+**Reviewer notes:** in `checklist.md`
 
 ## Screenshots, in this order
 Take these on your iPhone (side button and volume up). Wait until MyAnimeList says covers

@@ -30,7 +30,7 @@ Nothing here can be done from code. Rules were checked December 22, 2026.
       and nudity in posters and descriptions. Expect 18+. Reread guideline 1.1.4 first.
 - [ ] Look through the posters with Mature shows on. If any are too much for Apple, tighten
       `audience.py`, or release without the switch and add it later.
-- [ ] Listing text and build commands are ready in `STORE_LISTING.md`.
+- [ ] Listing text and build commands are ready in `listing.md`.
 - [ ] Screenshots: real app screens. Get permission before showing cover art in them,
       and don't show someone's real username.
 - [ ] Don't put "MyAnimeList" in the app name, subtitle or keywords.

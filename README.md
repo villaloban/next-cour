@@ -1,33 +1,64 @@
 # Next Cour
 
-An anime recommender for iOS and Android. Pick three anime you love, or use your public
-MyAnimeList scores, and it finds more like them with a reason for every pick.
+A mobile app that recommends anime. Pick three shows you love, or use the scores on your
+public MyAnimeList, then swipe through what to watch next. Every pick tells you why it fits.
 
-![Four screens: picking favorites, two recommendations, and show details](docs/screens.png)
+![Four screens: picking favorites, swiping a recommendation, browsing by genre, and show details](docs/screens.png)
 
-*Posters in this picture are stand-in art, and the shows are invented.*
+*The posters and shows in this picture are invented stand-ins.*
 
-**Status:** not released. It still needs testing on real phones and with live
-MyAnimeList data.
+**Status:** in testing. The server runs on Render, and testers have an Android build. It
+isn't in the app stores yet.
 
-- `server/` Python and Flask. Keeps the API key private and makes the recommendations.
-- `mobile/` React Native with Expo. One codebase for both phones.
-- `DECISIONS.md` Why it's built this way, and what else was considered.
-- `STORE_CHECKLIST.md` What is left before Apple and Google review.
+## What it does
 
-## Launch it on your computer
+- Recommends from your own scores or just three favorites, with a reason for every pick
+- Swipe right to save, left to skip, and undo either one
+- Counts a series once, so nine seasons of one show don't take over your taste
+- Mixes in some luck and remembers recent picks, so results don't repeat
+- Keeps saved shows on your phone, with no account, ads or tracking
+
+## Built with
+
+| Part | Tools |
+|---|---|
+| App | React Native, Expo, TypeScript |
+| Server | Python, Flask, Gunicorn |
+| Data | MyAnimeList API |
+| Hosting and builds | Render, Expo Application Services |
+| Tests | pytest, Jest, ESLint, TypeScript |
+
+## How it works
+
+```
+phone screens -> state -> data -> server -> MyAnimeList
+```
+
+The app never talks to the MyAnimeList API itself. Anything inside a phone app can be
+extracted, so the API key stays on the server. The server uses a person's list to answer
+their request and doesn't store it.
+
+**The recommender** ([`recommender.py`](server/nextcour/recommender.py)) learns how much
+someone likes each genre by comparing their scores with their own average. Rare genres
+count for more than common ones. It ranks shows by taste (75%) and MyAnimeList score (25%),
+then adds a little luck so the results stay fresh.
+
+**A bug worth reading about:** the server worked on a laptop but never loaded any shows on
+Render. Render starts Gunicorn with `--preload`, which creates the app and then copies the
+process. Threads don't survive that copy, so the one loading the shows was gone. It now
+starts [inside the worker process](server/gunicorn.conf.py), and
+[a test](server/tests/test_catalog.py) runs the real server both ways.
+
+[`docs/decisions.md`](docs/decisions.md) explains the other choices, what else was
+considered, and what each one costs.
+
+## Run it yourself
 
 You need [Python 3.12 or newer](https://www.python.org/downloads/),
-[Node.js 22 or newer](https://nodejs.org), and a free MyAnimeList API key.
+[Node.js 22 or newer](https://nodejs.org), and a free MyAnimeList API key. To get the key,
+open Account Settings on MyAnimeList, then API, then Create ID. Keep the Client ID private.
 
-### 1. Get a MyAnimeList API key
-
-On MyAnimeList, go to Account Settings, then API, then Create ID. Copy the Client ID.
-Never commit it or paste it into a chat.
-
-### 2. Start the server
-
-These commands are for Mac and Linux.
+**1. Start the server** (Mac or Linux)
 
 ```bash
 git clone https://github.com/villaloban/next-cour.git
@@ -44,9 +75,7 @@ gunicorn "nextcour:create_app()" --workers 1 --threads 8 --bind 0.0.0.0:8000
 
 Open http://localhost:8000/api/v1/shows. If you see a list of anime, it works.
 
-### 3. Start the app
-
-Leave the server running and open a second terminal in the `next-cour` folder:
+**2. Start the app** in a second terminal, from the `next-cour` folder
 
 ```bash
 cd mobile
@@ -55,18 +84,12 @@ cp .env.example .env
 npx expo start
 ```
 
-Then choose where to open it:
-
-- **iPhone simulator:** press `i`. Needs a Mac with Xcode.
-- **Android emulator:** press `a`. Needs Android Studio. In `.env`, change the address to
-  `http://10.0.2.2:8000`, which is how the emulator reaches your computer.
+- **iPhone simulator:** press `i`. This needs a Mac with Xcode.
+- **Android emulator:** press `a`. In `.env`, use `http://10.0.2.2:8000`.
 - **Your own phone:** in `.env`, replace `localhost` with your computer's Wi-Fi address,
-  such as `http://192.168.1.20:8000`. Install Expo Go and scan the QR code. The phone and
-  computer need the same Wi-Fi.
+  then scan the QR code with Expo Go. Both need to be on the same Wi-Fi.
 
-Restart `npx expo start` after you change `.env`.
-
-### If something goes wrong
+Restart Expo after you change `.env`.
 
 | Problem | Fix |
 |---|---|
@@ -74,45 +97,6 @@ Restart `npx expo start` after you change `.env`.
 | "The anime database isn't responding" | Check your Client ID, then wait a minute |
 | "We couldn't reach the server" | Check the address in `.env`, and that the server is running |
 | "We couldn't open that list" | Check the spelling, and make the list public |
-| Expo Go says the project isn't supported | Update Expo Go, or use a simulator or a preview build |
-
-## Put the server online
-
-1. In [Render](https://render.com), choose New, then Blueprint, and select this repo. It
-   reads `render.yaml`.
-2. Enter `MAL_CLIENT_ID`, `SUPPORT_EMAIL` and `OPERATOR_NAME` when asked.
-3. On your new address, open `/health`, `/privacy`, `/support` and `/api/v1/shows`.
-
-Keep it at one worker, because the catalog and rate limits live in that process's memory.
-On a host other than Render, change `CLIENT_IP_HEADER` to a header that the host always
-overwrites. Otherwise visitors could fake it to dodge the limits.
-
-## Build the phone apps
-
-```bash
-cd mobile
-npx eas-cli@latest login
-npx eas-cli@latest init
-npx eas-cli@latest env:create
-```
-
-`init` prints a project id. If it can't save it, add this inside `expo` in `app.config.js`:
-
-```js
-extra: { eas: { projectId: 'the id it printed' } },
-```
-
-With `env:create`, add `EXPO_PUBLIC_API_URL` with your server's https address, for both
-preview and production. Then build:
-
-```bash
-npx eas-cli@latest build --platform android --profile preview
-npx eas-cli@latest build --platform all --profile production
-```
-
-The first makes an app you can install on an Android phone. The second makes the store
-versions. iPhone builds need a paid Apple Developer account. Work through
-`STORE_CHECKLIST.md` before you submit anything.
 
 ## Run the tests
 
@@ -121,41 +105,34 @@ cd server && pytest
 cd ../mobile && npm test && npm run typecheck && npm run lint
 ```
 
-## How it fits together
+## Where things are
 
-    phone screens -> state -> data -> your server -> MyAnimeList
-       (app, ui)            (parse)   (service, recommender)
-
-Each part has one job and only knows about the next one:
-
-| Folder | Job |
+| Folder | What's in it |
 |---|---|
-| `mobile/src/app` | Screens and navigation |
-| `mobile/src/ui` | Buttons, text, colors |
-| `mobile/src/state` | What the app remembers while open |
-| `mobile/src/data` | Internet, phone storage, checking incoming data |
+| `mobile/src/app`, `ui` | Screens, and the pieces they're made of |
+| `mobile/src/state`, `data` | What the app remembers, and how it loads and saves |
 | `mobile/src/domain` | Plain rules, with no screens and no internet |
-| `server/nextcour/routes.py` | The web addresses the app calls |
-| `server/nextcour/security.py` | Rate limits, safe errors, security headers |
-| `server/nextcour/validation.py` | Checks everything people send |
-| `server/nextcour/service.py` | Connects the pieces |
-| `server/nextcour/audience.py` | Who each show is suitable for |
-| `server/nextcour/recommender.py` | The recommendation math |
-| `server/nextcour/mal_client.py` | The only file that calls MyAnimeList |
+| `server/nextcour` | The API, the recommender and the MyAnimeList client |
+| `docs` | Design decisions and app store preparation |
 
-Why a server at all? Anything inside a phone app can be extracted, so the
-MyAnimeList key has to live somewhere else.
-
-Why is nobody's list saved? MyAnimeList's API agreement doesn't allow storing
-its users' data on a server, and data you never keep can't leak.
+To put it online, create a Blueprint on [Render](https://render.com) from `render.yaml`. To
+build the phone apps, see [`docs/store/listing.md`](docs/store/listing.md).
 
 ## Known limits
 
-- Sequels are grouped by title, so an oddly named one can slip through.
-- It compares genres. It doesn't know about art style, pacing or studios.
-- Mature shows (ecchi and R+) are off until an adult turns them on in Settings. Explicit
-  shows (Rx) are never included.
-- The 18+ check takes people at their word.
+- It compares genres, so it doesn't know about art style, pacing or studios.
+- Sequels are matched by title, so an oddly named one can slip through.
+- The free server sleeps when nobody uses it, so the first load can take about a minute.
+- Mature shows are off by default behind an 18+ question, which takes people at their word.
+  Explicit shows are never included.
+
+## Credits
+
+Made by Anthony Villalobos.
 
 Anime information and posters come from MyAnimeList. Next Cour is not affiliated with or
-endorsed by MyAnimeList.
+endorsed by MyAnimeList. The title font is Dela Gothic One, under the
+[Open Font License](mobile/assets/fonts/OFL.txt).
+
+There's no open-source license yet. You're welcome to read the code, but please ask before
+reusing it.

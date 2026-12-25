@@ -15,6 +15,8 @@ module.exports = {
     slug: 'next-cour',
     version: '1.0.0',
     scheme: 'nextcour',
+    // Tells Expo's build service which project this is. Not a secret.
+    extra: { eas: { projectId: 'b8af529a-6752-4caf-ad61-115ee79fb050' } },
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'automatic',
