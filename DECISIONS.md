@@ -113,6 +113,8 @@ Each choice lists what else was possible, why this one won, and what it costs.
 - **Chosen on the phone:** keep the first page of posters for up to a week. Show it at once,
   then swap in fresh ones. Grids use MyAnimeList's smaller pictures, and the title font
   holds only the letters we need.
+- **The worker starts from `gunicorn.conf.py`,** not when the app is created. Render makes the
+  app first and then copies the process, and threads don't survive that.
 - **Matching a series** uses sets instead of comparing every title with every other one.
 - **Cost:** grid posters are a little softer than before, and the first page can be a few
   days old for a moment. A free server that has fallen asleep still takes about a minute.

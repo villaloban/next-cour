@@ -41,8 +41,21 @@ class Catalog:
         self.last_try_failed = False
         self.loaded = threading.Event()
         self.seats = threading.Semaphore(MAX_WAITING)
+        # On for the real server. Tests load the shows themselves.
+        self.uses_worker = False
+        self.worker_started = False
+        self.worker_lock = threading.Lock()
 
     def start_background_refresh(self):
+        """Start the worker, unless it's already running.
+
+        Never call this from create_app. Render creates the app first and then
+        copies the process, and threads don't survive being copied.
+        """
+        with self.worker_lock:
+            if self.worker_started:
+                return
+            self.worker_started = True
         # A daemon thread stops by itself when the server stops.
         worker = threading.Thread(target=self._refresh_forever, daemon=True)
         worker.start()
@@ -63,6 +76,9 @@ class Catalog:
             self._refresh()
 
     def get_shows(self, mature_allowed):
+        if self.uses_worker and not self.worker_started:
+            # gunicorn.conf.py normally did this already.
+            self.start_background_refresh()
         if not self.loaded.is_set():
             self._wait_a_moment()
         if mature_allowed:

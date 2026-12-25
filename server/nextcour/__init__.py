@@ -25,20 +25,20 @@ def start_logging():
         log.addHandler(logging.StreamHandler())
 
 
-def create_app(config=None, client=None, load_early=False):
+def create_app(config=None, client=None, uses_worker=False):
     start_logging()
     if config is None:
         config = load_config()
     if client is None:
         client = MalClient(config.mal_client_id)
-        load_early = True
+        uses_worker = True
 
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_BODY_BYTES
     catalog = Catalog(client)
-    if load_early:
-        catalog.start_background_refresh()
-    else:
+    catalog.uses_worker = uses_worker
+    app.extensions["nextcour_catalog"] = catalog
+    if not uses_worker:
         catalog.refresh_if_due()
     service = RecommendationService(client, catalog)
 

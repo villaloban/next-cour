@@ -1,9 +1,15 @@
 """Checks how shows are loaded, above all when MyAnimeList is slow or down."""
 
+import os
+import socket
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
+import requests
 
 from fakes import FakeClient, make_show
 from nextcour import catalog as catalog_file
@@ -30,7 +36,7 @@ def test_many_visitors_cannot_block_the_server(monkeypatch):
     monkeypatch.setattr(catalog_file, "WAIT_SECONDS", 1)
     client = SilentClient()
     config = Config("x", "a@example.com", "T", "")
-    app = create_app(config, client, load_early=True)
+    app = create_app(config, client, uses_worker=True)
     codes = []
 
     def visit():
@@ -126,3 +132,40 @@ def test_pages_are_fetched_together_and_stay_in_order():
     for show in catalog.get_shows(False):
         ids.append(show.id)
     assert ids == [1, 501, 1001]
+
+
+SERVER_FOLDER = Path(__file__).parent.parent
+
+
+@pytest.mark.parametrize("settings", ["", "--preload"])
+def test_shows_load_on_the_real_server(settings):
+    """Render starts gunicorn with --preload, which once stopped the loading."""
+    with socket.socket() as finder:
+        finder.bind(("127.0.0.1", 0))
+        port = finder.getsockname()[1]
+    environment = dict(os.environ)
+    environment["GUNICORN_CMD_ARGS"] = settings
+    environment["PYTHONPATH"] = str(SERVER_FOLDER / "tests")
+    server = subprocess.Popen(
+        [sys.executable, "-m", "gunicorn", "run_with_fakes:app",
+         "--workers", "1", "--threads", "8", "--bind", "127.0.0.1:" + str(port)],
+        cwd=SERVER_FOLDER, env=environment,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    session = requests.Session()
+    session.trust_env = False
+    status = None
+    try:
+        for attempt in range(40):
+            try:
+                url = "http://127.0.0.1:" + str(port) + "/api/v1/shows"
+                status = session.get(url, timeout=10).status_code
+            except requests.ConnectionError:
+                status = None
+            if status == 200:
+                break
+            time.sleep(0.25)
+    finally:
+        server.terminate()
+        server.wait(10)
+    assert status == 200
