@@ -17,10 +17,10 @@ import math
 import random
 
 from nextcour.franchise import (
+    KnownSeries,
     first_released,
-    franchise_key,
     group_by_franchise,
-    same_franchise,
+    key_of,
 )
 from nextcour.models import RatedShow, Recommendation
 
@@ -163,19 +163,9 @@ def explain(show, rated_shows, baseline, rarity, times_used, luck):
     return {
         "showId": liked.id,
         "showTitle": liked.display_title(),
-        "showImageUrl": liked.image_url,
+        "showImageUrl": liked.thumb_url,
         "sharedGenres": chosen["shared"][0:3],
     }
-
-
-def is_known_franchise(show, known_franchises):
-    key = franchise_key(show.title)
-    if key in known_franchises:
-        return True
-    for known in known_franchises:
-        if same_franchise(key, known):
-            return True
-    return False
 
 
 def get_score(item):
@@ -208,10 +198,11 @@ def recommend(
         luck = random.Random()
 
     known_ids = set(hidden_ids)
-    known_franchises = set()
+    known_keys = []
     for show in known_shows:
         known_ids.add(show.id)
-        known_franchises.add(franchise_key(show.title))
+        known_keys.append(key_of(show))
+    known_series = KnownSeries(known_keys)
 
     baseline = average_score(rated_shows)
     rarity = genre_rarity(catalog_shows)
@@ -222,7 +213,7 @@ def recommend(
     for show in catalog_shows:
         if show.id in known_ids:
             continue
-        if is_known_franchise(show, known_franchises):
+        if known_series.includes(key_of(show)):
             continue
         match = taste_match(show, weights, rarity)
         strongest = max(strongest, abs(match))

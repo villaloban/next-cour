@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ApiError } from '@/data/apiClient';
+import { eraseFirstPages, loadFirstPage, storeFirstPage } from '@/data/discoverCache';
 import { loadLibrary, storeLibrary } from '@/data/libraryRepository';
 import { parseRecommendations, parseShow } from '@/data/parse';
 import { getRecommendations } from '@/data/showRepository';
 import { addRecent, EMPTY_LIBRARY, hide, hiddenIds, isSaved, toggleSaved, unhide } from '@/domain/library';
 import { genreColor } from '@/domain/genreColor';
-import { commonGenres, visibleResults, withGenre } from '@/domain/results';
+import { commonGenres, shortGenreList, visibleResults, withGenre } from '@/domain/results';
 import { decideSwipe } from '@/domain/swipe';
 import { joinPages } from '@/state/useShowSearch';
 import { isValidUsername } from '@/domain/username';
@@ -149,4 +150,30 @@ test('right always means yes and left always means no', () => {
   expect(decideSwipe(40, 10, width)).toBeNull();
   expect(decideSwipe(80, 900, width)).toBeNull();
   expect(decideSwipe(0, 0, width)).toBeNull();
+});
+
+test('the first page is remembered, and mature shows stay separate', async () => {
+  await storeFirstPage(true, [makeShow(5)]);
+  expect(await loadFirstPage(false)).toEqual([]);
+  await storeFirstPage(false, [makeShow(6)]);
+  expect((await loadFirstPage(false))[0].id).toBe(6);
+  await eraseFirstPages();
+  expect(await loadFirstPage(true)).toEqual([]);
+  expect(await loadFirstPage(false)).toEqual([]);
+});
+
+test('an old or damaged first page is ignored', async () => {
+  const tenDays = 10 * 24 * 60 * 60 * 1000;
+  const old = { savedAt: Date.now() - tenDays, shows: [makeShow(7)] };
+  await AsyncStorage.setItem('discover.v1', JSON.stringify(old));
+  expect(await loadFirstPage(false)).toEqual([]);
+  await AsyncStorage.setItem('discover.v1', '{broken');
+  expect(await loadFirstPage(false)).toEqual([]);
+});
+
+test('the short genre list always includes the chosen genre', () => {
+  const genres = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+  expect(shortGenreList(genres, '')).toHaveLength(8);
+  expect(shortGenreList(genres, 'J')).toContain('J');
+  expect(shortGenreList(genres, 'A')).toHaveLength(8);
 });

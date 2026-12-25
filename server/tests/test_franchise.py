@@ -3,7 +3,7 @@
 import pytest
 
 from fakes import make_catalog_shows, make_show
-from nextcour.franchise import franchise_key, group_by_franchise, same_franchise
+from nextcour.franchise import KnownSeries, franchise_key, group_by_franchise
 from nextcour.models import RatedShow
 from nextcour.recommender import merge_seasons, recommend, taste_profile
 
@@ -68,7 +68,8 @@ def test_real_series_group_exactly():
     ("Monster Musume no Iru Nichijou", "Monster Musume no Oishasan"),
 ])
 def test_different_shows_stay_apart(first, second):
-    assert not same_franchise(franchise_key(first), franchise_key(second))
+    known = KnownSeries([franchise_key(first)])
+    assert not known.includes(franchise_key(second))
 
 
 def test_a_long_series_counts_once_and_is_averaged():
@@ -98,3 +99,18 @@ def test_spin_offs_of_a_watched_series_are_not_recommended():
     known = [shows[0], shows[1], shows[3], watched]
     for result in recommend(rated, known, shows, [], 30):
         assert result.show.id != 50
+
+
+@pytest.mark.parametrize("listed,candidate", [
+    ("High School DxD", "High School DxD New"),
+    ("High School DxD New", "High School DxD"),
+    ("Haikyuu!!", "Haikyuu!! Second Season"),
+])
+def test_a_series_on_the_list_is_recognized(listed, candidate):
+    known = KnownSeries([franchise_key(listed)])
+    assert known.includes(franchise_key(candidate))
+
+
+def test_two_different_long_names_are_not_joined():
+    known = KnownSeries([franchise_key("High School DxD New")])
+    assert not known.includes(franchise_key("High School DxD Hero"))

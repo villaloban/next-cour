@@ -15,15 +15,18 @@ from nextcour.security import (
 from nextcour.service import RecommendationService
 
 
-def create_app(config=None, client=None):
+def create_app(config=None, client=None, load_early=False):
     if config is None:
         config = load_config()
     if client is None:
         client = MalClient(config.mal_client_id)
+        load_early = True
 
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_BODY_BYTES
     catalog = Catalog(client)
+    if load_early:
+        catalog.start_background_refresh()
     service = RecommendationService(client, catalog)
 
     limiter = make_limiter(app, config)

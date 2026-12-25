@@ -42,6 +42,7 @@ def show_from_node(node):
     show.english_title = (other_titles.get("en") or "").strip()
     pictures = node.get("main_picture") or {}
     show.image_url = safe_image_url(pictures.get("large") or pictures.get("medium"))
+    show.thumb_url = safe_image_url(pictures.get("medium") or pictures.get("large"))
     show.synopsis = (node.get("synopsis") or "")[0:MAX_SYNOPSIS_LENGTH]
     show.mean = node.get("mean")
     show.members = node.get("num_list_users") or 0

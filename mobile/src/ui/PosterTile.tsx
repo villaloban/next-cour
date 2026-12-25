@@ -23,6 +23,11 @@ export function tileWidth(screenWidth: number, columns: number, padding: number)
 export function PosterTile(props: Props) {
   const theme = useTheme();
   const color = genreColor(props.show.genres);
+  // Shows saved by an older version only have the big picture.
+  let picture = props.show.thumbUrl;
+  if (picture === null) {
+    picture = props.show.imageUrl;
+  }
   let border = 'transparent';
   if (props.selected) {
     border = color;
@@ -35,7 +40,7 @@ export function PosterTile(props: Props) {
       onPress={props.onPress}
       style={(state) => [{ width: props.width }, state.pressed && styles.pressed]}>
       <View style={[styles.frame, { height: props.width * 1.42, borderColor: border }]}>
-        <Poster title={props.show.title} imageUrl={props.show.imageUrl} color={color} />
+        <Poster title={props.show.title} imageUrl={picture} color={color} />
         {props.selected && (
           <View style={[styles.check, { backgroundColor: color }]}>
             <Text color={INK} style={styles.checkMark}>

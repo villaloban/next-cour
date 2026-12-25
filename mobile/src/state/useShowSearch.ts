@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '@/data/apiClient';
+import { loadFirstPage, storeFirstPage } from '@/data/discoverCache';
 import { searchShows } from '@/data/showRepository';
 import { Show } from '@/domain/types';
 
@@ -42,49 +43,11 @@ export function useShowSearch(text: string, mature: boolean) {
   const searchNumber = useRef(0);
   const nextStart = useRef(0);
   const loadingMore = useRef(false);
+  // The person reached the end while the first page was still refreshing.
+  const wantsMore = useRef(false);
 
-  useEffect(() => {
-    searchNumber.current = searchNumber.current + 1;
-    const myNumber = searchNumber.current;
-    loadingMore.current = false;
-
-    async function run() {
-      setLoading(true);
-      setMoreFailed(false);
-      try {
-        const page = await searchShows(text.trim(), 0, mature);
-        if (myNumber !== searchNumber.current) {
-          return;
-        }
-        nextStart.current = page.shows.length;
-        setShows(page.shows);
-        setHasMore(page.hasMore);
-        setErrorMessage('');
-      } catch (error) {
-        if (myNumber !== searchNumber.current) {
-          return;
-        }
-        setShows([]);
-        setHasMore(false);
-        setErrorMessage(messageFor(error));
-      }
-      setLoading(false);
-    }
-
-    const timer = setTimeout(run, PAUSE_MS);
-    return () => {
-      clearTimeout(timer);
-      // Anything still on its way belongs to the old search.
-      searchNumber.current = searchNumber.current + 1;
-    };
-  }, [text, mature, attempt]);
-
-  async function loadMore() {
-    if (loading || !hasMore || loadingMore.current) {
-      return;
-    }
+  async function getNextPage(myNumber: number) {
     loadingMore.current = true;
-    const myNumber = searchNumber.current;
     setMoreFailed(false);
     try {
       const page = await searchShows(text.trim(), nextStart.current, mature);
@@ -101,6 +64,92 @@ export function useShowSearch(text: string, mature: boolean) {
       setMoreFailed(true);
     }
     loadingMore.current = false;
+  }
+
+  useEffect(() => {
+    searchNumber.current = searchNumber.current + 1;
+    const myNumber = searchNumber.current;
+    loadingMore.current = false;
+    wantsMore.current = false;
+    const search = text.trim();
+    const isFrontPage = search === '';
+
+    function isOld(): boolean {
+      return myNumber !== searchNumber.current;
+    }
+
+    async function run() {
+      setLoading(true);
+      setMoreFailed(false);
+      let stored: Show[] = [];
+      if (isFrontPage) {
+        // Show last time's posters now, then swap in the fresh ones.
+        stored = await loadFirstPage(mature);
+        if (isOld()) {
+          return;
+        }
+        if (stored.length > 0) {
+          setShows(stored);
+          setHasMore(true);
+          setErrorMessage('');
+        }
+      }
+      try {
+        const page = await searchShows(search, 0, mature);
+        if (isOld()) {
+          return;
+        }
+        nextStart.current = page.shows.length;
+        setShows(page.shows);
+        setHasMore(page.hasMore);
+        setErrorMessage('');
+        if (isFrontPage && page.shows.length > 0) {
+          storeFirstPage(mature, page.shows);
+        }
+        if (wantsMore.current && page.hasMore) {
+          getNextPage(myNumber);
+        }
+      } catch (error) {
+        if (isOld()) {
+          return;
+        }
+        if (stored.length > 0) {
+          // Keep the posters and offer "Load more", which tries again.
+          nextStart.current = stored.length;
+          setMoreFailed(true);
+        } else {
+          setShows([]);
+          setHasMore(false);
+          setErrorMessage(messageFor(error));
+        }
+      }
+      setLoading(false);
+    }
+
+    // Only typing needs a pause. The front page should start at once.
+    let pause = PAUSE_MS;
+    if (isFrontPage) {
+      pause = 0;
+    }
+    const timer = setTimeout(run, pause);
+    return () => {
+      clearTimeout(timer);
+      // Anything still on its way belongs to the old search.
+      searchNumber.current = searchNumber.current + 1;
+    };
+    // getNextPage uses the same text and mature as this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, mature, attempt]);
+
+  function loadMore() {
+    if (loading) {
+      wantsMore.current = true;
+      return;
+    }
+    if (!hasMore || loadingMore.current) {
+      return;
+    }
+    getNextPage(searchNumber.current);
   }
 
   function retry() {

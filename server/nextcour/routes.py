@@ -38,7 +38,7 @@ def add_routes(app, limiter, config, catalog, service):
         page = catalog.search(text, start, SHOWS_PER_PAGE, mature)
         found = []
         for show in page["shows"]:
-            found.append(show.to_dict())
+            found.append(show.to_tile())
         return jsonify({"shows": found, "hasMore": page["has_more"]})
 
     # POST keeps usernames out of web addresses, and so out of server logs.

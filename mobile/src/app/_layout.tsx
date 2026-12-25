@@ -1,4 +1,3 @@
-import { DelaGothicOne_400Regular } from '@expo-google-fonts/dela-gothic-one/400Regular';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -8,13 +7,17 @@ import { useColorScheme } from 'react-native';
 
 import { LibraryProvider, useLibrary } from '@/state/LibraryProvider';
 import { RecommendationsProvider } from '@/state/RecommendationsProvider';
-import { INK, useTheme } from '@/ui/theme';
+import { useTheme } from '@/ui/theme';
+
+// Our copy has Latin letters only. The full font has thousands of Japanese
+// characters and is far bigger. See assets/fonts/README.md.
+const TITLE_FONT = require('../../assets/fonts/DelaGothicOne-Latin.ttf');
 
 SplashScreen.preventAutoHideAsync();
 
 function Screens() {
   const { ready: libraryReady, library } = useLibrary();
-  const [fontLoaded, fontError] = useFonts({ DelaGothicOne_400Regular });
+  const [fontLoaded, fontError] = useFonts({ DelaGothicOne_400Regular: TITLE_FONT });
   const theme = useTheme();
   const scheme = useColorScheme();
   // If the font can't load, carry on with the phone's own font.
@@ -62,8 +65,13 @@ function Screens() {
         <Stack.Protected guard={library.agreed}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="my-list" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="results" />
-          <Stack.Screen name="show/[id]" options={{ headerTintColor: INK }} />
+          {/* These two draw their own TopBar. Swiping back is off in results,
+              because a swipe there means "save". */}
+          <Stack.Screen
+            name="results"
+            options={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false }}
+          />
+          <Stack.Screen name="show/[id]" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

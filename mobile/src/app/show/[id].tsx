@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { genreColor } from '@/domain/genreColor';
@@ -14,6 +14,7 @@ import { Poster } from '@/ui/Poster';
 import { Text } from '@/ui/Text';
 import { INK, space } from '@/ui/theme';
 import { joinWords } from '@/ui/TitleCard';
+import { TopBar } from '@/ui/TopBar';
 
 function findResult(results: Recommendation[], id: number): Recommendation | null {
   for (const item of results) {
@@ -46,12 +47,15 @@ export default function ShowDetails() {
   }
   if (found === null) {
     return (
-      <Message
-        title="This show isn't loaded"
-        body="Open it again from your results."
-        buttonLabel="Go to Discover"
-        onPress={() => router.replace('/')}
-      />
+      <View style={styles.screen}>
+        <TopBar />
+        <Message
+          title="This show isn't loaded"
+          body="Open it again from your results."
+          buttonLabel="Go to Discover"
+          onPress={() => router.replace('/')}
+        />
+      </View>
     );
   }
 
@@ -68,58 +72,61 @@ export default function ShowDetails() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Stack.Screen options={{ headerStyle: { backgroundColor: color } }} />
-      <View style={[styles.top, { backgroundColor: color }]}>
-        <View style={styles.titles}>
-          <Text kind="title" color={INK}>
-            {show.title}
-          </Text>
-          <Text kind="small" color={INK} style={styles.facts}>
-            {describe(show)}
-          </Text>
-          {show.mean !== null && (
+    <View style={styles.screen}>
+      <TopBar background={color} color={INK} />
+      <ScrollView contentContainerStyle={styles.page}>
+        <View style={[styles.top, { backgroundColor: color }]}>
+          <View style={styles.titles}>
+            <Text kind="title" color={INK}>
+              {show.title}
+            </Text>
             <Text kind="small" color={INK} style={styles.facts}>
-              Average score {show.mean.toFixed(1)}
+              {describe(show)}
             </Text>
-          )}
+            {show.mean !== null && (
+              <Text kind="small" color={INK} style={styles.facts}>
+                Average score {show.mean.toFixed(1)}
+              </Text>
+            )}
+          </View>
+          <View style={styles.poster}>
+            <Poster title={show.title} imageUrl={show.imageUrl} color="#FFFFFF" titleSize={17} />
+          </View>
         </View>
-        <View style={styles.poster}>
-          <Poster title={show.title} imageUrl={show.imageUrl} color="#FFFFFF" titleSize={17} />
-        </View>
-      </View>
 
-      <View style={styles.body}>
-        <View style={styles.buttons}>
-          <Button label={saveLabel} wide onPress={() => toggleSaved(show)} />
-          {result !== null && <Button label="Not for me" kind="quiet" wide onPress={notForMe} />}
-        </View>
-        {result !== null && (
-          <View style={styles.section}>
-            <Text kind="heading">Why it fits you</Text>
-            <Text>
-              You liked {result.reason.showTitle}, and both have{' '}
-              {joinWords(result.reason.sharedGenres)}.
-            </Text>
+        <View style={styles.body}>
+          <View style={styles.buttons}>
+            <Button label={saveLabel} wide onPress={() => toggleSaved(show)} />
+            {result !== null && <Button label="Not for me" kind="quiet" wide onPress={notForMe} />}
           </View>
-        )}
-        {show.synopsis !== '' && (
+          {result !== null && (
+            <View style={styles.section}>
+              <Text kind="heading">Why it fits you</Text>
+              <Text>
+                You liked {result.reason.showTitle}, and both have{' '}
+                {joinWords(result.reason.sharedGenres)}.
+              </Text>
+            </View>
+          )}
+          {show.synopsis !== '' && (
+            <View style={styles.section}>
+              <Text kind="heading">Story</Text>
+              <Text>{show.synopsis}</Text>
+            </View>
+          )}
           <View style={styles.section}>
-            <Text kind="heading">Story</Text>
-            <Text>{show.synopsis}</Text>
+            <Text kind="heading">Genres</Text>
+            <Text>{show.genres.join(', ')}</Text>
           </View>
-        )}
-        <View style={styles.section}>
-          <Text kind="heading">Genres</Text>
-          <Text>{show.genres.join(', ')}</Text>
+          <Button label="View on MyAnimeList" kind="quiet" onPress={() => openShowPage(show.id)} />
         </View>
-        <Button label="View on MyAnimeList" kind="quiet" onPress={() => openShowPage(show.id)} />
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   page: { paddingBottom: space.huge },
   top: { flexDirection: 'row', gap: space.medium, padding: space.large, paddingTop: space.small },
   titles: { flex: 1, justifyContent: 'flex-end' },

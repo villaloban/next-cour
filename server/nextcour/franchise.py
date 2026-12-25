@@ -39,18 +39,48 @@ def franchise_key(title):
     return key
 
 
-def starts_with_name(key, name):
-    if len(name.split()) < SHORTEST_SHARED_START:
+def key_of(show):
+    """Work out a show's key once and keep it with the show."""
+    if show.series_key is None:
+        show.series_key = franchise_key(show.title)
+    return show.series_key
+
+
+def shorter_names(key):
+    """Every shorter name this key could belong to, shortest first.
+
+    "high school dxd new" gives ["high school dxd"].
+    """
+    words = key.split()
+    names = []
+    for count in range(SHORTEST_SHARED_START, len(words)):
+        names.append(" ".join(words[0:count]))
+    return names
+
+
+class KnownSeries:
+    """Answers "is this part of a series on the list?" very quickly.
+
+    Comparing every show with every title on a long list takes hundreds of
+    thousands of steps. Sets let us look the answer up instead.
+    """
+
+    def __init__(self, keys):
+        self.names = set(keys)
+        self.beginnings = set()
+        for key in self.names:
+            for name in shorter_names(key):
+                self.beginnings.add(name)
+
+    def includes(self, key):
+        # The same name, or the list has a longer version of it.
+        if key in self.names or key in self.beginnings:
+            return True
+        # Or the list has a shorter version of it.
+        for name in shorter_names(key):
+            if name in self.names:
+                return True
         return False
-    return key.startswith(name + " ")
-
-
-def same_franchise(first_key, second_key):
-    if first_key == second_key:
-        return True
-    if starts_with_name(first_key, second_key):
-        return True
-    return starts_with_name(second_key, first_key)
 
 
 def group_by_franchise(shows):
@@ -58,26 +88,21 @@ def group_by_franchise(shows):
     # Shortest names first, so "X" is in place before "X New" arrives.
     ordered = sorted(shows, key=key_length)
     groups = {}
-    long_names = []
     for show in ordered:
-        key = franchise_key(show.title)
+        key = key_of(show)
         if key not in groups:
-            home = key
-            for name in long_names:
-                if starts_with_name(key, name):
-                    home = name
+            for name in shorter_names(key):
+                if name in groups:
+                    key = name
                     break
-            if home not in groups:
-                groups[home] = []
-                if len(key.split()) >= SHORTEST_SHARED_START:
-                    long_names.append(key)
-            key = home
+        if key not in groups:
+            groups[key] = []
         groups[key].append(show)
     return list(groups.values())
 
 
 def key_length(show):
-    return len(franchise_key(show.title))
+    return len(key_of(show))
 
 
 def first_released(shows):

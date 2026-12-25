@@ -82,6 +82,11 @@ Each choice lists what else was possible, why this one won, and what it costs.
   without one keep their original title. Search finds both.
 - **More shows as you scroll.** Loading everything at once would be slow, and page numbers
   interrupt browsing. The next 60 load just before you reach the end.
+- **Our own top bar** (`TopBar.tsx`) on results and details. The built-in one covered the top
+  of the list on a real iPhone. Adding space by hand would leave a gap on phones where it
+  works. The cost is losing the built-in glass look.
+- **Genre buttons wrap onto new lines.** One sideways row saves space, but in testing on a
+  phone it looked cut off. The 8 most common show first, and More opens the rest.
 - **Home is the poster wall.** You start picking right away, with no menu first.
 - **Color means genre** (`genreColor.ts`), so it isn't only decoration.
 - **Lettering:** Dela Gothic One, a heavy Japanese poster typeface with an open license.
@@ -96,6 +101,19 @@ Each choice lists what else was possible, why this one won, and what it costs.
   a missing or odd value as off or an error, never as on.
 - **Explicit shows are always blocked.** Apple doesn't allow them.
 - **Cost:** the app will probably need an 18+ age rating.
+
+## 12. Opening quickly
+- **A loading screen or animation:** hides the wait but doesn't shorten it.
+- **Saving MyAnimeList's shows in a file on the server:** fast, but a second copy that can
+  get out of date, and the free host erases files anyway.
+- **Chosen on the server:** load shows when the server starts, all three pages at once, and
+  refresh them in the background before they get old.
+- **Chosen on the phone:** keep the first page of posters for up to a week. Show it at once,
+  then swap in fresh ones. Grids use MyAnimeList's smaller pictures, and the title font
+  holds only the letters we need.
+- **Matching a series** uses sets instead of comparing every title with every other one.
+- **Cost:** grid posters are a little softer than before, and the first page can be a few
+  days old for a moment. A free server that has fallen asleep still takes about a minute.
 
 ## The layer rules
 `app` uses `state` and `ui`. `state` uses `data`. Everything may use `domain`, and `domain`

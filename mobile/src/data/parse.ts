@@ -78,6 +78,7 @@ export function parseShow(value: unknown): Show | null {
     title: title,
     genres: asTextList(fields.genres),
     imageUrl: asImageUrl(fields.imageUrl),
+    thumbUrl: asImageUrl(fields.thumbUrl),
     synopsis: asText(fields.synopsis),
     mean: mean,
     mediaType: asText(fields.mediaType),

@@ -6,6 +6,8 @@ export type Show = {
   title: string;
   genres: string[];
   imageUrl: string | null;
+  // A smaller picture that loads faster, for grids.
+  thumbUrl: string | null;
   synopsis: string;
   mean: number | null;
   mediaType: string;

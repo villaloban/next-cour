@@ -1,11 +1,10 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   LayoutChangeEvent,
   Pressable,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -13,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { hiddenIds, isSaved } from '@/domain/library';
-import { commonGenres, visibleResults, withGenre } from '@/domain/results';
+import { commonGenres, shortGenreList, visibleResults, withGenre } from '@/domain/results';
 import { Direction } from '@/domain/swipe';
 import { Recommendation } from '@/domain/types';
 import { useLibrary } from '@/state/LibraryProvider';
@@ -24,6 +23,7 @@ import { PosterTile, TILE_GAP, tileWidth } from '@/ui/PosterTile';
 import { SwipeCard } from '@/ui/SwipeCard';
 import { Text } from '@/ui/Text';
 import { TitleCard } from '@/ui/TitleCard';
+import { TopBar } from '@/ui/TopBar';
 import { space, useTheme } from '@/ui/theme';
 
 const COLUMNS = 3;
@@ -40,34 +40,44 @@ export default function Results() {
   const { status, results, errorMessage, swiped, again, keep, reject, undo } = useRecommendations();
   const [showGrid, setShowGrid] = useState(false);
   const [genre, setGenre] = useState('');
+  const [allGenres, setAllGenres] = useState(false);
   const [cardHeight, setCardHeight] = useState(0);
 
   if (status === 'loading') {
     return (
-      <View style={styles.waiting} accessibilityLiveRegion="polite">
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text kind="title" style={styles.center}>
-          Finding your next anime
-        </Text>
-        <Text muted style={styles.center}>
-          This can take a minute if nobody has used the app recently.
-        </Text>
+      <View style={styles.screen}>
+        <TopBar />
+        <View style={styles.waiting} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="large" color={theme.primary} />
+          <Text kind="title" style={styles.center}>
+            Finding your next anime
+          </Text>
+          <Text muted style={styles.center}>
+            This can take a minute if nobody has used the app recently.
+          </Text>
+        </View>
       </View>
     );
   }
   if (status === 'failed') {
     return (
-      <Message title="That didn't work" body={errorMessage} buttonLabel="Try again" onPress={again} />
+      <View style={styles.screen}>
+        <TopBar />
+        <Message title="That didn't work" body={errorMessage} buttonLabel="Try again" onPress={again} />
+      </View>
     );
   }
   if (status === 'idle' || results.length === 0) {
     return (
-      <Message
-        title="Nothing to show yet"
-        body="Pick a few favorites and we'll find more like them."
-        buttonLabel="Pick favorites"
-        onPress={() => router.replace('/')}
-      />
+      <View style={styles.screen}>
+        <TopBar />
+        <Message
+          title="Nothing to show yet"
+          body="Pick a few favorites and we'll find more like them."
+          buttonLabel="Pick favorites"
+          onPress={() => router.replace('/')}
+        />
+      </View>
     );
   }
 
@@ -98,23 +108,8 @@ export default function Results() {
     }
   }
 
-  // Swiping back from the edge is off here, because a swipe means "save".
-  const header = (
-    <Stack.Screen
-      options={{
-        title: title,
-        gestureEnabled: false,
-        fullScreenGestureEnabled: false,
-        headerRight: () => (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setShowGrid(!showGrid)}
-            style={styles.headerButton}>
-            <Text style={styles.strong}>{toggleLabel}</Text>
-          </Pressable>
-        ),
-      }}
-    />
+  const topBar = (
+    <TopBar title={title} actionLabel={toggleLabel} onAction={() => setShowGrid(!showGrid)} />
   );
 
   if (!showGrid) {
@@ -171,7 +166,7 @@ export default function Results() {
 
     return (
       <SafeAreaView edges={['bottom']} style={[styles.deckScreen, { backgroundColor: theme.background }]}>
-        {header}
+        {topBar}
         <View style={styles.deck} onLayout={measure}>
           {cardHeight > 0 && cards}
           {deck.length === 0 && (
@@ -226,9 +221,25 @@ export default function Results() {
     );
   }
 
+  const genres = commonGenres(visible);
+  let filters = shortGenreList(genres, genre);
+  const hasMoreGenres = genres.length > filters.length;
+  let moreLabel = 'More';
+  if (allGenres) {
+    filters = genres;
+    moreLabel = 'Less';
+  }
+
+  function getNewPicks() {
+    // The new picks may not have the genre that was chosen for the old ones.
+    setGenre('');
+    setAllGenres(false);
+    again();
+  }
+
   return (
-    <>
-      {header}
+    <View style={styles.screen}>
+      {topBar}
       <FlatList
         data={withGenre(visible, genre)}
         numColumns={COLUMNS}
@@ -238,18 +249,27 @@ export default function Results() {
         ListHeaderComponent={
           <View>
             <Text kind="display">Your next anime</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filters}>
-              {[''].concat(commonGenres(visible)).map(renderFilter)}
-            </ScrollView>
+            <View style={styles.filters}>
+              {renderFilter('')}
+              {filters.map(renderFilter)}
+              {(hasMoreGenres || allGenres) && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={moreLabel + ' genres'}
+                  onPress={() => setAllGenres(!allGenres)}
+                  style={styles.headerButton}>
+                  <Text kind="small" style={styles.moreGenres}>
+                    {moreLabel}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           </View>
         }
         ListEmptyComponent={<Message title="No matches" body="Choose another genre." />}
         ListFooterComponent={
           <View style={styles.footer}>
-            <Button label="Get new picks" onPress={again} />
+            <Button label="Get new picks" onPress={getNewPicks} />
             <Text kind="small" muted>
               Anime information and posters from MyAnimeList. Next Cour is not affiliated with
               MyAnimeList.
@@ -264,11 +284,12 @@ export default function Results() {
           />
         )}
       />
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   waiting: {
     flex: 1,
     alignItems: 'center',
@@ -291,7 +312,8 @@ const styles = StyleSheet.create({
   },
   lastSwipeText: { flexShrink: 1 },
   grid: { padding: space.medium, paddingBottom: space.huge },
-  filters: { gap: 8, paddingVertical: space.medium },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: space.medium },
+  moreGenres: { fontWeight: '700', textDecorationLine: 'underline' },
   filter: { minHeight: 44, borderRadius: 22, paddingHorizontal: 18, justifyContent: 'center' },
   footer: { gap: space.medium, marginTop: space.medium },
 });

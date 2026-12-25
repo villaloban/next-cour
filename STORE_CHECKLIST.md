@@ -5,7 +5,8 @@ Nothing here can be done from code. Rules were checked December 22, 2026.
 ## Must do first
 
 - [ ] Read MyAnimeList's API agreement: https://myanimelist.net/static/apiagreement.html
-- [ ] Tell MyAnimeList you're releasing the app. Their agreement requires notice, and
+- [ ] Tell MyAnimeList you're releasing the app, using their support form:
+      https://myanimelist.net/about.php?go=support. Their agreement requires notice, and
       they can review it. Keep the reply: Apple can ask for proof that you're allowed to
       use a service (guideline 5.2.2). Ask whether showing covers in the app is fine.
 - [ ] Deploy the server, then test with your real list and with a private one.
@@ -29,6 +30,7 @@ Nothing here can be done from code. Rules were checked December 22, 2026.
       and nudity in posters and descriptions. Expect 18+. Reread guideline 1.1.4 first.
 - [ ] Look through the posters with Mature shows on. If any are too much for Apple, tighten
       `audience.py`, or release without the switch and add it later.
+- [ ] Listing text and build commands are ready in `STORE_LISTING.md`.
 - [ ] Screenshots: real app screens. Get permission before showing cover art in them,
       and don't show someone's real username.
 - [ ] Don't put "MyAnimeList" in the app name, subtitle or keywords.

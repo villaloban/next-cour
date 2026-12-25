@@ -78,7 +78,7 @@ export default function Discover() {
         accessibilityLabel={'Remove ' + show.title}
         onPress={() => toggle(show)}
         style={styles.trayPoster}>
-        <Poster title={show.title} imageUrl={show.imageUrl} color={genreColor(show.genres)} titleSize={8} />
+        <Poster title={show.title} imageUrl={show.thumbUrl} color={genreColor(show.genres)} titleSize={8} />
       </Pressable>
     );
   }
@@ -93,7 +93,7 @@ export default function Discover() {
     empty = (
       <View style={styles.waiting}>
         <ActivityIndicator color={theme.primary} />
-        <Text muted>Loading shows. The first load can take a minute.</Text>
+        <Text muted>Loading shows…</Text>
       </View>
     );
   } else if (errorMessage !== '') {

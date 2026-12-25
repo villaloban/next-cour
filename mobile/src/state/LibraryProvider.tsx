@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { eraseFirstPages } from '@/data/discoverCache';
 import { eraseLibrary, loadLibrary, storeLibrary } from '@/data/libraryRepository';
 import * as rules from '@/domain/library';
 import { Library, Show } from '@/domain/types';
@@ -76,6 +77,7 @@ export function LibraryProvider(props: { children: ReactNode }) {
     try {
       await writes.current;
       await eraseLibrary();
+      await eraseFirstPages();
     } catch {
       Alert.alert("Couldn't erase", 'Please try again, or delete the app to erase everything.');
       return;
