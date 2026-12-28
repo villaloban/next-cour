@@ -12,9 +12,9 @@ import pytest
 import requests
 
 from fakes import FakeClient, make_show
-from nextcour import catalog as catalog_file
+from nextcour.data import catalog as catalog_file
 from nextcour import create_app
-from nextcour.catalog import MAX_WAITING, RETRY_SECONDS, Catalog
+from nextcour.data.catalog import MAX_WAITING, RETRY_SECONDS, Catalog
 from nextcour.config import Config
 from nextcour.errors import AppError, source_unavailable
 

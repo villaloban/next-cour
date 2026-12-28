@@ -1,11 +1,11 @@
 import random
 
 from fakes import make_catalog_shows, make_show
-from nextcour.catalog import Catalog
+from nextcour.data.catalog import Catalog
 from nextcour.errors import source_unavailable
-from nextcour.franchise import first_entries, franchise_key
-from nextcour.models import RatedShow
-from nextcour.recommender import recommend
+from nextcour.domain.franchise import first_entries, franchise_key
+from nextcour.domain.models import RatedShow
+from nextcour.domain.recommender import recommend
 
 
 class NoLuck:

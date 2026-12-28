@@ -6,7 +6,7 @@ from urllib.parse import quote, urlparse
 import requests
 
 from nextcour.errors import list_not_available, source_unavailable
-from nextcour.models import RatedShow, Show
+from nextcour.domain.models import RatedShow, Show
 
 log = logging.getLogger(__name__)
 

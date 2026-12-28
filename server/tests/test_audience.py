@@ -2,9 +2,9 @@ import pytest
 
 from fakes import FakeClient, make_show
 from nextcour import create_app
-from nextcour.audience import is_suitable
+from nextcour.domain.audience import is_suitable
 from nextcour.config import Config
-from nextcour.models import RatedShow
+from nextcour.domain.models import RatedShow
 
 URL = "/api/v1/recommendations"
 SAFE = 1

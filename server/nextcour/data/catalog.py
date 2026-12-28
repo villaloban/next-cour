@@ -12,9 +12,9 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from nextcour.audience import is_suitable
+from nextcour.domain.audience import is_suitable
 from nextcour.errors import AppError, source_unavailable, still_starting
-from nextcour.franchise import first_entries
+from nextcour.domain.franchise import first_entries
 
 log = logging.getLogger(__name__)
 

@@ -4,17 +4,17 @@ import logging
 
 from flask import Flask
 
-from nextcour.catalog import Catalog
+from nextcour.data.catalog import Catalog
 from nextcour.config import load_config
-from nextcour.mal_client import MalClient
-from nextcour.routes import add_routes
-from nextcour.security import (
+from nextcour.data.mal_client import MalClient
+from nextcour.api.routes import add_routes
+from nextcour.api.security import (
     MAX_BODY_BYTES,
     add_error_handlers,
     add_security_headers,
     make_limiter,
 )
-from nextcour.service import RecommendationService
+from nextcour.services.recommendations import RecommendationService
 
 
 def start_logging():

@@ -1,24 +1,37 @@
-"""Fails if a file starts depending on something it shouldn't."""
+"""Check dependency boundaries in every backend package."""
 
+import ast
 from pathlib import Path
 
 SERVER = Path(__file__).parent.parent / "nextcour"
 
-# Only these files may use the web framework or the internet.
-WEB_FILES = ["__init__.py", "routes.py", "security.py"]
-INTERNET_FILES = ["mal_client.py"]
+
+def imports(path):
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield alias.name
+        elif isinstance(node, ast.ImportFrom):
+            assert not node.level, f"Use absolute imports in {path.name}"
+            for alias in node.names:
+                yield f"{node.module}.{alias.name}"
 
 
 def test_web_and_internet_code_stay_in_their_own_files():
-    for path in SERVER.glob("*.py"):
-        text = path.read_text()
-        if path.name not in WEB_FILES:
-            assert "from flask" not in text, path.name
-        if path.name not in INTERNET_FILES:
-            assert "import requests" not in text, path.name
+    for path in SERVER.rglob("*.py"):
+        file = path.relative_to(SERVER).as_posix()
+        for name in imports(path):
+            package = name.split(".")[0]
+            if package in {"flask", "flask_limiter", "werkzeug"}:
+                assert file in {"__init__.py", "api/routes.py", "api/security.py"}, file
+            if package == "requests":
+                assert file == "data/mal_client.py", file
 
 
-def test_the_recommender_only_knows_plain_data():
-    text = (SERVER / "recommender.py").read_text()
-    for name in ["catalog", "service", "mal_client", "routes", "config"]:
-        assert "nextcour." + name not in text
+def test_domain_only_depends_on_domain_and_standard_library():
+    import sys
+
+    for path in (SERVER / "domain").rglob("*.py"):
+        for name in imports(path):
+            if name.split(".")[0] not in sys.stdlib_module_names:
+                assert name.startswith("nextcour.domain."), (path.name, name)

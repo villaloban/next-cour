@@ -1,7 +1,7 @@
 """A stand-in for MyAnimeList with invented shows, so tests need no internet."""
 
 from nextcour.errors import list_not_available
-from nextcour.models import RatedShow, Show
+from nextcour.domain.models import RatedShow, Show
 
 
 def make_show(show_id, title, genres, mean=7.5, members=1000, start="2020-01-01"):

@@ -67,3 +67,14 @@ class Recommendation:
 
     def to_dict(self):
         return {"show": self.show.to_dict(), "reason": self.reason}
+
+def get_highest_rated(rated_shows):
+    if not rated_shows:
+        return None
+    max_score = -1
+    highest_rated = None
+    for rs in rated_shows:
+        if rs.score > max_score:
+            max_score = rs.score
+            highest_rated = rs
+    return highest_rated.show.title

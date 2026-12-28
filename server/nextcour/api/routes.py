@@ -3,7 +3,7 @@ service or catalog for an answer, and sends that answer back."""
 
 from flask import jsonify, render_template, request
 
-from nextcour.validation import (
+from nextcour.api.validation import (
     MAX_HIDDEN,
     MAX_RECENT,
     read_body,
@@ -12,6 +12,7 @@ from nextcour.validation import (
     read_mature,
     read_mature_text,
     read_page_start,
+    read_preferences,
     read_search,
     read_username,
 )
@@ -46,22 +47,66 @@ def add_routes(app, limiter, config, catalog, service):
     @limiter.limit("10 per minute")
     @limiter.limit("120 per minute", key_func=everyone)
     def recommendations():
+
+        # Read request body
         body = read_body(request.get_json(silent=True))
-        hidden_ids = read_id_list(body.get("hiddenIds", []), "hiddenIds", MAX_HIDDEN)
-        recent_ids = read_id_list(body.get("recentIds", []), "recentIds", MAX_RECENT)
-        mature = read_mature(body.get("mature", False))
+
+        # Validate existing fields
+        hidden_ids = read_id_list(
+            body.get("hiddenIds", []),
+            "hiddenIds",
+            MAX_HIDDEN
+        )
+
+        recent_ids = read_id_list(
+            body.get("recentIds", []),
+            "recentIds",
+            MAX_RECENT
+        )
+
+        mature = read_mature(
+            body.get("mature", False)
+        )
+
+        # NEW: Validate and construct preferences
+        preferences = read_preferences(
+            body.get("preferences")
+        )
+
+        # Username-based recommendations
         if "username" in body:
+
             username = read_username(body["username"])
-            results = service.for_username(username, hidden_ids, recent_ids, mature)
-        else:
-            favorite_ids = read_favorites(body["favoriteIds"])
-            results = service.for_favorites(
-                favorite_ids, hidden_ids, recent_ids, mature
+
+            results = service.for_username(
+                username,
+                hidden_ids,
+                recent_ids,
+                mature,
+                preferences=preferences
             )
 
+        # Favorites-based recommendations
+        else:
+
+            favorite_ids = read_favorites(
+                body["favoriteIds"]
+            )
+
+            results = service.for_favorites(
+                favorite_ids,
+                hidden_ids,
+                recent_ids,
+                mature,
+                preferences=preferences
+            )
+
+        # Convert recommendations into JSON
         items = []
+
         for result in results:
             items.append(result.to_dict())
+
         return jsonify({"recommendations": items})
 
     @app.get("/privacy")

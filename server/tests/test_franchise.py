@@ -3,9 +3,9 @@
 import pytest
 
 from fakes import make_catalog_shows, make_show
-from nextcour.franchise import KnownSeries, franchise_key, group_by_franchise
-from nextcour.models import RatedShow
-from nextcour.recommender import merge_seasons, recommend, taste_profile
+from nextcour.domain.franchise import KnownSeries, franchise_key, group_by_franchise
+from nextcour.domain.models import RatedShow
+from nextcour.domain.recommender import merge_seasons, recommend, taste_profile
 
 SERIES = [
     ["Gintama", "Gintama'", "Gintama': Enchousen", "Gintama°", "Gintama.",

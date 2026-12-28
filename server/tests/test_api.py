@@ -5,7 +5,7 @@ from fakes import FakeClient, make_show
 from nextcour import create_app
 from nextcour.config import Config, ConfigError, load_config
 from nextcour.errors import AppError, source_unavailable
-from nextcour.mal_client import MalClient, safe_image_url
+from nextcour.data.mal_client import MalClient, safe_image_url
 
 URL = "/api/v1/recommendations"
 
@@ -218,3 +218,117 @@ def test_client_errors(monkeypatch, status, body, expected):
     with pytest.raises(AppError) as caught:
         MalClient("abc").fetch_user_list("name")
     assert caught.value.status == expected
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"username": "testuser"},
+        {"favoriteIds": [1, 2, 4]},
+    ]
+)
+def test_api_required_genres(web, source):
+
+    # Arrange
+    body = {
+        **source,
+        "preferences": {
+            "requiredGenres": ["Drama"]
+        }
+    }
+
+    # Act
+    response = web.post(URL, json=body)
+
+    # Assert
+    assert response.status_code == 200
+
+    results = response.json["recommendations"]
+
+    assert len(results) > 0
+
+    for result in results:
+        assert "Drama" in result["show"]["genres"]
+
+@pytest.mark.parametrize(
+    "preferences",
+    [
+        {"minRating": "banana"},
+        {"minRating": 11.0},
+        {"minRating": -1.0},
+        {"maxEpisodes": True},
+        {"minEpisodes": -5},
+        {"minEpisodes": 50, "maxEpisodes": 12},
+        {"requiredGenres": "Action"},
+        {"requiredGenres": ["Action", 5]},
+        {"requiredGenres": ["   "]},
+        {"minYear": 2020, "maxYear": 2010},
+        {"unknownField": 100},
+        {
+            "requiredGenres": ["Action"],
+            "excludedGenres": ["ACTION"]
+        },
+        [],
+        "invalid",
+        42,
+        True,
+    ]
+)
+def test_api_invalid_preferences(web, preferences):
+
+    body = {
+        "username": "testuser",
+        "preferences": preferences
+    }
+
+    response = web.post(URL, json=body)
+
+    assert response.status_code == 400
+
+def test_api_min_rating(web):
+    body = {
+        "username": "testuser",
+        "preferences": {
+            "minRating": 8.0
+        }
+    }
+
+    response = web.post(URL, json=body)
+
+    assert response.status_code == 200
+
+    results = response.json["recommendations"]
+
+    assert len(results) > 0
+
+    for result in results:
+        assert result["show"]["mean"] is not None
+        assert result["show"]["mean"] >= 8.0
+
+def test_api_no_matching_shows(web):
+    body = {
+        "username": "testuser",
+        "preferences": {
+            "minRating": 10.0
+        }
+    }
+
+    response = web.post(URL, json=body)
+
+    assert response.status_code == 200
+
+    results = response.json["recommendations"]
+
+    assert len(results) == 0
+
+def test_api_without_preferences(web):
+    body = {
+        "username": "testuser"
+    }
+
+    response = web.post(URL, json=body)
+
+    assert response.status_code == 200
+
+    results = response.json["recommendations"]
+
+    assert len(results) > 0
