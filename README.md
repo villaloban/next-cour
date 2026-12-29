@@ -183,7 +183,7 @@ Missing configuration, a timeout or invalid provider output returns 503.
 Keep existing manual settings on failure and offer standard recommendations.
 The endpoint limits requests to 5 per minute per visitor and 30 per minute
 overall per process. Before public use, set a provider spending budget and
-review the privacy disclosure. No mobile UI is included.
+review the privacy disclosure. On either mobile input screen, choose Describe what you want, preview the filters, then apply or cancel.
 
 Run the offline tests from server with
 `python -m pytest tests/test_prompt_preview.py -q`.

@@ -56,6 +56,9 @@ export async function getRecommendations(
   } else {
     request = { favoriteIds: source.ids, hiddenIds: hiddenIds, recentIds: recentIds, mature: mature };
   }
+  if (source.preferences) {
+    request = { ...request, preferences: source.preferences };
+  }
   const body = await postJson('/api/v1/recommendations', request);
   return parseRecommendations(body.recommendations);
 }

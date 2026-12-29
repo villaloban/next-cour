@@ -15,6 +15,8 @@ import { Show } from '@/domain/types';
 import { useLibrary } from '@/state/LibraryProvider';
 import { useRecommendations } from '@/state/RecommendationsProvider';
 import { useShowSearch } from '@/state/useShowSearch';
+import { usePreferencePreview } from '@/state/usePreferencePreview';
+import { PreferencePreview } from '@/ui/PreferencePreview';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Message } from '@/ui/Message';
@@ -43,6 +45,7 @@ export default function Discover() {
   const screen = useWindowDimensions();
   const { start, status } = useRecommendations();
   const { library } = useLibrary();
+  const preview = usePreferencePreview();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<Show[]>([]);
   const { shows, loading, hasMore, moreFailed, errorMessage, loadMore, retry } =
@@ -66,7 +69,7 @@ export default function Discover() {
     for (const show of picked) {
       ids.push(show.id);
     }
-    start({ kind: 'favorites', ids: ids });
+    start({ kind: 'favorites', ids, preferences: preview.applied });
     router.push('/results');
   }
 
@@ -131,6 +134,7 @@ export default function Discover() {
               autoCorrect={false}
               maxLength={60}
             />
+            <PreferencePreview {...preview} />
             <View style={styles.links}>
               <Pressable accessibilityRole="button" onPress={() => router.push('/my-list')} style={styles.link}>
                 <Text style={styles.linkText}>Use my MyAnimeList scores</Text>

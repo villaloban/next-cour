@@ -1,3 +1,5 @@
+import type { Preferences } from './preferences';
+
 // The words the whole app uses. This folder knows nothing about screens,
 // storage or the internet.
 
@@ -42,6 +44,7 @@ export type Library = {
   mature: boolean;
 };
 
-export type TasteSource =
+export type TasteSource = (
   | { kind: 'username'; username: string }
-  | { kind: 'favorites'; ids: number[] };
+  | { kind: 'favorites'; ids: number[] }
+) & { preferences?: Preferences };
