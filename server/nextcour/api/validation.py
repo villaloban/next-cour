@@ -130,6 +130,7 @@ def read_genre_list(value, name):
 PREFERENCE_FIELDS = {
     "requiredGenres",
     "excludedGenres",
+    "preferredGenres",
     "minEpisodes",
     "maxEpisodes",
     "minRating",
@@ -168,6 +169,11 @@ def read_preferences(value):
             excluded_genres=read_genre_list(
                 value.get("excludedGenres", []),
                 "excludedGenres"
+            ),
+
+            preferred_genres=read_genre_list(
+                value.get("preferredGenres", []),
+                "preferredGenres"
             ),
 
             min_episodes=read_optional_int(

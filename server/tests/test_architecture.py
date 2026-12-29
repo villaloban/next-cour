@@ -25,7 +25,7 @@ def test_web_and_internet_code_stay_in_their_own_files():
             if package in {"flask", "flask_limiter", "werkzeug"}:
                 assert file in {"__init__.py", "api/routes.py", "api/security.py"}, file
             if package == "requests":
-                assert file == "data/mal_client.py", file
+                assert file in {"data/mal_client.py", "data/llm_client.py"}, file
 
 
 def test_domain_only_depends_on_domain_and_standard_library():

@@ -32,6 +32,7 @@ from nextcour.domain.preferences import AnimePreferences
 
 TASTE_SHARE = 0.75
 QUALITY_SHARE = 0.25
+PREFERENCE_SHARE = 0.20
 
 # Stops one show from deciding a whole genre.
 CAUTION = 3
@@ -180,6 +181,26 @@ def taste_match(show, weights, rarity):
     # Prevent shows with many genres from dominating.
     return total / math.sqrt(len(genres))
 
+def preference_match(
+    show,
+    preferred_genres: set[str]
+) -> float:
+
+    # Handle empty preferences
+    if not preferred_genres:
+        return 0.0
+
+    # Normalize show genres
+    show_genres = {
+        genre.strip().lower()
+        for genre in useful_genres(show)
+    }
+
+    # Calculate matching genres
+    matching = show_genres & preferred_genres
+
+    # Return normalized preference score
+    return len(matching) / len(preferred_genres)
 
 def quality(show):
     """Normalize a public rating between 6 and 9 to 0–1."""
@@ -386,6 +407,14 @@ def recommend(
     # Normalize and calculate final scores
     # ----------------------------------------
 
+    preferred = set()
+
+    if preferences is not None:
+        # Your implementation
+        preferred = set(preferences.preferred_genres)
+        
+
+
     for item in candidates:
 
         match = 0
@@ -393,13 +422,23 @@ def recommend(
         if strongest > 0:
             match = item["match"] / strongest
 
-        item["score"] = (
+        base_score = (
             TASTE_SHARE * match
             + QUALITY_SHARE * quality(item["show"])
         )
 
-        item["score"] += luck.uniform(0, LUCK)
+        if preferred:
+            # Calculate preference score
+            preference_score = preference_match(item["show"], preferred)
 
+            # Calculate weighted score
+            item["score"] = (1 - PREFERENCE_SHARE) * base_score + PREFERENCE_SHARE * preference_score
+
+        else:
+            # Preserve original scoring
+            item["score"] = base_score
+
+        item["score"] += luck.uniform(0, LUCK)
     # ----------------------------------------
     # Sort candidates
     # ----------------------------------------

@@ -332,3 +332,48 @@ def test_api_without_preferences(web):
     results = response.json["recommendations"]
 
     assert len(results) > 0
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"username": "testuser"},
+        {"favoriteIds": [1, 2, 4]},
+    ]
+)
+def test_api_preferred_genres(web, source):
+
+    body = {
+        **source,
+        "preferences": {
+            "preferredGenres": ["Drama", "Mystery"]
+        }
+    }
+
+    response = web.post(URL, json=body)
+
+    assert response.status_code == 200
+    assert len(response.json["recommendations"]) > 0
+
+@pytest.mark.parametrize(
+    "genres",
+    [
+        "Action",
+        [123],
+        [True],
+        ["   "],
+        ["Action", None],
+        None,
+    ]
+)
+def test_api_invalid_preferred_genres(web, genres):
+
+    body = {
+        "username": "testuser",
+        "preferences": {
+            "preferredGenres": genres
+        }
+    }
+
+    response = web.post(URL, json=body)
+
+    assert response.status_code == 400

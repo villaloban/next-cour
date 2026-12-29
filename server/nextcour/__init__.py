@@ -4,6 +4,9 @@ import logging
 
 from flask import Flask
 
+from nextcour.api.validation import read_preferences
+from nextcour.services.preference_parser import PreferenceParser
+from nextcour.data.llm_client import OpenAIClient
 from nextcour.data.catalog import Catalog
 from nextcour.config import load_config
 from nextcour.data.mal_client import MalClient
@@ -25,7 +28,7 @@ def start_logging():
         log.addHandler(logging.StreamHandler())
 
 
-def create_app(config=None, client=None, uses_worker=False):
+def create_app(config=None, client=None, uses_worker=False, *, llm_client=None):
     start_logging()
     if config is None:
         config = load_config()
@@ -45,5 +48,8 @@ def create_app(config=None, client=None, uses_worker=False):
     limiter = make_limiter(app, config)
     add_error_handlers(app)
     add_security_headers(app)
-    add_routes(app, limiter, config, catalog, service)
+    if llm_client is None and config.openai_key and config.openai_model:
+        llm_client = OpenAIClient(config.openai_key, config.openai_model)
+    parser = PreferenceParser(llm_client, read_preferences)
+    add_routes(app, limiter, config, catalog, service, parser)
     return app

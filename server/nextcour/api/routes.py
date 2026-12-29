@@ -3,6 +3,8 @@ service or catalog for an answer, and sends that answer back."""
 
 from flask import jsonify, render_template, request
 
+from nextcour.errors import AppError, invalid_input
+from nextcour.services.preference_parser import ParseUnavailable
 from nextcour.api.validation import (
     MAX_HIDDEN,
     MAX_RECENT,
@@ -25,7 +27,7 @@ def everyone():
     return "everyone"
 
 
-def add_routes(app, limiter, config, catalog, service):
+def add_routes(app, limiter, config, catalog, service, parser):
     @app.get("/health")
     @limiter.exempt
     def health():
@@ -41,6 +43,25 @@ def add_routes(app, limiter, config, catalog, service):
         for show in page["shows"]:
             found.append(show.to_tile())
         return jsonify({"shows": found, "hasMore": page["has_more"]})
+
+    @app.post("/api/v1/preferences/preview")
+    @limiter.limit("5 per minute")
+    @limiter.limit("30 per minute", key_func=everyone)
+    def preview_preferences():
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or set(body) != {"prompt"}:
+            raise invalid_input("Send only a prompt.")
+        prompt = body["prompt"]
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 500:
+            raise invalid_input("Enter a prompt between 1 and 500 characters.")
+        try:
+            preferences = parser.preview(prompt.strip())
+        except ParseUnavailable:
+            raise AppError(
+                503, "preview_unavailable",
+                "Could not read the prompt. Your manual filters are unchanged.",
+            ) from None
+        return jsonify({"preferences": preferences})
 
     # POST keeps usernames out of web addresses, and so out of server logs.
     @app.post("/api/v1/recommendations")

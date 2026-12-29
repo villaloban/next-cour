@@ -1,4 +1,5 @@
 import random
+import pytest
 
 from fakes import make_catalog_shows, make_show
 from nextcour.data.catalog import Catalog
@@ -6,6 +7,11 @@ from nextcour.errors import source_unavailable
 from nextcour.domain.franchise import first_entries, franchise_key
 from nextcour.domain.models import RatedShow
 from nextcour.domain.recommender import recommend
+from nextcour.domain.recommender import (
+    recommend,
+    preference_match,
+)
+from nextcour.domain.preferences import AnimePreferences
 
 
 class NoLuck:
@@ -157,3 +163,173 @@ def test_recent_shows_come_back_when_nothing_else_is_left():
     for show in shows:
         every_id.append(show.id)
     assert len(recommend(liked_list(), [], shows, [], 10, every_id)) == 10
+
+
+@pytest.mark.parametrize(
+    "show_genres, preferred_genres, expected",
+    [
+        # Complete match
+        (["Action", "Fantasy"], {"action", "fantasy"}, 1.0),
+
+        # Partial match
+        (["Action", "Comedy"], {"action", "fantasy"}, 0.5),
+
+        # No matching genres
+        (["Horror", "Romance"], {"action", "fantasy"}, 0.0),
+
+        # No preferred genres
+        (["Action", "Fantasy"], set(), 0.0),
+
+        # No show genres
+        ([], {"action"}, 0.0),
+
+        # Case normalization
+        (["ACTION", "Fantasy"], {"action"}, 1.0),
+
+        # Two out of three matching genres
+        (["Action", "Fantasy"], {"action", "fantasy", "comedy"}, 2/3),
+    ]
+)
+def test_preference_match(
+    show_genres,
+    preferred_genres,
+    expected
+):
+    show = make_show(
+        1,
+        "Test Anime",
+        show_genres
+    )
+
+    result = preference_match(
+        show,
+        preferred_genres
+    )
+
+    assert result == pytest.approx(expected)
+
+
+def test_preferred_genre_ranks_higher():
+
+    # Arrange
+    favorite = make_show(
+        1, "Favorite Anime", ["Action"]
+    )
+
+    anime_a = make_show(
+        2, "Dragon Kingdom", ["Action", "Fantasy"]
+    )
+
+    anime_b = make_show(
+        3, "City Lights", ["Action", "Comedy"]
+    )
+
+    rated_shows = [
+        RatedShow(favorite, 10)
+    ]
+
+    known_shows = [favorite]
+
+    catalog = [anime_b, anime_a]
+
+    preferences = AnimePreferences(
+        preferred_genres=["Fantasy"]
+    )
+
+    # Act
+    results = recommend(
+        rated_shows=rated_shows,
+        known_shows=known_shows,
+        catalog_shows=catalog,
+        hidden_ids=[],
+        limit=10,
+        luck=NoLuck(),
+        preferences=preferences
+    )
+
+    # Assert
+    assert len(results) == 2
+    assert results[0].show.id == 2
+    assert results[1].show.id == 3
+
+@pytest.fixture
+def ranking_shows():
+
+    favorite = make_show(
+        1, "Favorite Anime", ["Action"]
+    )
+
+    anime_a = make_show(
+        2, "Dragon Kingdom", ["Action", "Fantasy"]
+    )
+
+    anime_b = make_show(
+        3, "City Lights", ["Action", "Comedy"]
+    )
+
+    return favorite, anime_a, anime_b
+
+@pytest.mark.parametrize(
+    "preferences, expected_ids",
+    [
+        (
+            AnimePreferences(preferred_genres=["Fantasy"]),
+            [2, 3]
+        ),
+        (
+            AnimePreferences(preferred_genres=["Comedy"]),
+            [3, 2]
+        ),
+        (
+            AnimePreferences(
+                preferred_genres=["Fantasy"],
+                excluded_genres=["Fantasy"]
+            ),
+            [3]
+        ),
+        (
+            AnimePreferences(
+                preferred_genres=["Comedy"],
+                excluded_genres=["Comedy"]
+            ),
+            [2]
+        ),
+        (
+            AnimePreferences(required_genres=["Romance"]),
+            []
+        ),
+    ],
+    ids=[
+        "fantasy_ranks_higher",
+        "comedy_ranks_higher",
+        "exclude_fantasy",
+        "exclude_comedy",
+        "no_matching_genres"
+    ]
+)
+def test_preference_ranking(
+    ranking_shows,
+    preferences,
+    expected_ids
+):
+
+    # Arrange
+    favorite, anime_a, anime_b = ranking_shows
+
+    rated_shows = [RatedShow(favorite, 10)]
+    known_shows = [favorite]
+    catalog = [anime_a, anime_b]
+
+    # Act
+    results = recommend(
+        rated_shows=rated_shows,
+        known_shows=known_shows,
+        catalog_shows=catalog,
+        hidden_ids=[],
+        limit=10,
+        luck=NoLuck(),
+        preferences=preferences
+    )
+
+    # Assert
+    assert ids_of(results) == expected_ids
